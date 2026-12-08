@@ -52,23 +52,39 @@ class ControlPanel:
         self.root = tk.Tk()
         self.root.title("UTY Bot")
         self.root.configure(bg=COLOR_BG)
-        self.root.geometry("380x840")
+        screen_h = self.root.winfo_screenheight()
+        panel_h = max(420, min(760, screen_h - 80))
+        self.root.geometry(f"396x{panel_h}")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
 
+        canvas = tk.Canvas(self.root, bg=COLOR_BG, highlightthickness=0)
+        scrollbar = tk.Scrollbar(self.root, orient="vertical", command=canvas.yview)
+        self.body = tk.Frame(canvas, bg=COLOR_BG)
+        self.body.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.create_window((0, 0), window=self.body, anchor="nw", width=376)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        def _on_wheel(event):
+            canvas.yview_scroll(-1 * (event.delta // 120), "units")
+
+        canvas.bind_all("<MouseWheel>", _on_wheel)
+
         title = tk.Label(
-            self.root, text="\U0001f6e1\ufe0f  UTY Bot \u2014 Assistance", bg=COLOR_BG, fg=COLOR_FG,
+            self.body, text="\U0001f6e1\ufe0f  UTY Bot \u2014 Assistance", bg=COLOR_BG, fg=COLOR_FG,
             font=("Segoe UI", 14, "bold"),
         )
         title.pack(pady=(10, 2))
 
         self.status_label = tk.Label(
-            self.root, text="D\u00e9marrage...", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 9)
+            self.body, text="D\u00e9marrage...", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 9)
         )
         self.status_label.pack()
 
-        card = tk.Frame(self.root, bg=COLOR_CARD, padx=14, pady=8)
-        card.pack(fill="x", padx=14, pady=(8, 4))
+        card = tk.Frame(self.body, bg=COLOR_CARD, padx=14, pady=8)
+        card.pack(fill="x", padx=10, pady=(8, 4))
 
         self.detect_label = tk.Label(
             card, text="D\u00e9tection : \u2014", bg=COLOR_CARD, fg=COLOR_FG, font=("Consolas", 9)
@@ -86,8 +102,23 @@ class ControlPanel:
         )
         self.hp_label.pack(anchor="w")
 
-        fullauto_frame = tk.Frame(self.root, bg=COLOR_CARD)
-        fullauto_frame.pack(fill="x", padx=14, pady=(6, 2))
+        view_row = tk.Frame(card, bg=COLOR_CARD)
+        view_row.pack(fill="x", pady=(6, 0))
+        self.compact_var = tk.BooleanVar(value=bool(self.cfg.get("overlay", {}).get("compact", True)))
+        tk.Checkbutton(
+            view_row, text="HUD discret", variable=self.compact_var, bg=COLOR_CARD, fg=COLOR_FG,
+            selectcolor="#0d0f14", activebackground=COLOR_CARD, activeforeground=COLOR_FG,
+            font=("Segoe UI", 8), command=self._apply_compact, cursor="hand2",
+        ).pack(side="left")
+        self.vignette_var = tk.BooleanVar(value=bool(self.cfg.get("overlay", {}).get("vignette", False)))
+        tk.Checkbutton(
+            view_row, text="Vignette danger", variable=self.vignette_var, bg=COLOR_CARD, fg=COLOR_FG,
+            selectcolor="#0d0f14", activebackground=COLOR_CARD, activeforeground=COLOR_FG,
+            font=("Segoe UI", 8), command=self._apply_vignette, cursor="hand2",
+        ).pack(side="left", padx=(10, 0))
+
+        fullauto_frame = tk.Frame(self.body, bg=COLOR_CARD)
+        fullauto_frame.pack(fill="x", padx=10, pady=(6, 2))
         self.vars = {}
         self.vars["fullauto"] = tk.BooleanVar(value=False)
         fa_cb = tk.Checkbutton(
@@ -110,9 +141,9 @@ class ControlPanel:
             ).pack(side="left", padx=4)
         tk.Label(fa_row, text="F2", bg=COLOR_CARD, fg=COLOR_ACCENT, font=("Consolas", 9, "bold")).pack(side="right")
 
-        tk.Label(self.root, text="\u2014  COMBAT  \u2014", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8, "bold")).pack(pady=(8, 0))
-        toggles = tk.Frame(self.root, bg=COLOR_BG)
-        toggles.pack(fill="x", padx=14)
+        tk.Label(self.body, text="\u2014  COMBAT  \u2014", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8, "bold")).pack(pady=(8, 0))
+        toggles = tk.Frame(self.body, bg=COLOR_BG)
+        toggles.pack(fill="x", padx=10)
 
         self.vars["dodge"] = tk.BooleanVar(value=bool(flags["dodge"]))
         self.vars["overlay"] = tk.BooleanVar(value=bool(flags.get("overlay", True)))
@@ -133,13 +164,13 @@ class ControlPanel:
         self._make_toggle(toggles, "Auto neutre (tue puis \u00e9pargne)", "F5", "neutral")
         self._make_toggle(toggles, "Auto-soin (objet 1 si HP bas)", "F4", "heal")
 
-        tk.Label(self.root, text="\u2014  EXPLORATION  \u2014", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8, "bold")).pack(pady=(8, 0))
-        adv_frame = tk.Frame(self.root, bg=COLOR_BG)
-        adv_frame.pack(fill="x", padx=14)
+        tk.Label(self.body, text="\u2014  EXPLORATION  \u2014", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8, "bold")).pack(pady=(8, 0))
+        adv_frame = tk.Frame(self.body, bg=COLOR_BG)
+        adv_frame.pack(fill="x", padx=10)
         self._make_toggle(adv_frame, "Auto-aventure (marche + parle)", "F3", "adventure")
 
-        boss_row = tk.Frame(self.root, bg=COLOR_BG)
-        boss_row.pack(fill="x", padx=14, pady=(6, 0))
+        boss_row = tk.Frame(self.body, bg=COLOR_BG)
+        boss_row.pack(fill="x", padx=10, pady=(6, 0))
         tk.Label(boss_row, text="Boss / zone :", bg=COLOR_BG, fg=COLOR_FG, font=("Segoe UI", 9)).pack(side="left")
         self.profiles = load_boss_profiles()
         self.profile_names = [p["name"] for p in self.profiles] or ["Aucun (auto)"]
@@ -153,10 +184,10 @@ class ControlPanel:
         )
         combo.pack(side="left", padx=8)
         self.boss_desc = tk.Label(
-            self.root, text="", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8),
+            self.body, text="", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8),
             wraplength=340, justify="left",
         )
-        self.boss_desc.pack(anchor="w", padx=16)
+        self.boss_desc.pack(anchor="w", padx=12)
 
         def on_boss_selected(event=None):
             name = self.boss_var.get()
@@ -170,8 +201,8 @@ class ControlPanel:
         combo.bind("<<ComboboxSelected>>", on_boss_selected)
         on_boss_selected()
 
-        buttons = tk.Frame(self.root, bg=COLOR_BG)
-        buttons.pack(fill="x", padx=14, pady=(10, 4))
+        buttons = tk.Frame(self.body, bg=COLOR_BG)
+        buttons.pack(fill="x", padx=10, pady=(10, 4))
         tk.Button(
             buttons, text="\U0001f50d Debug", command=self._open_debug, bg=COLOR_CARD, fg=COLOR_FG,
             activebackground="#262b38", activeforeground=COLOR_FG, relief="flat", width=10,
@@ -194,7 +225,7 @@ class ControlPanel:
         ).pack(side="left", expand=True, fill="x")
 
         hint = tk.Label(
-            self.root,
+            self.body,
             text="F12 = arr\u00eat d'urgence \u00b7 Clique sur le jeu avant de jouer.\nTes r\u00e9glages sont m\u00e9moris\u00e9s pour la prochaine fois.",
             bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8), justify="center",
         )
@@ -235,6 +266,24 @@ class ControlPanel:
             self.state["heal_enabled"] = value
         elif key == "adventure":
             self.state["adventure_enabled"] = value
+        self._persist()
+
+    def _apply_compact(self):
+        try:
+            self.overlay.compact = bool(self.compact_var.get())
+        except Exception:
+            pass
+        self.cfg["overlay"] = dict(self.cfg.get("overlay", {}))
+        self.cfg["overlay"]["compact"] = bool(self.compact_var.get())
+        self._persist()
+
+    def _apply_vignette(self):
+        try:
+            self.overlay.vignette = bool(self.vignette_var.get())
+        except Exception:
+            pass
+        self.cfg["overlay"] = dict(self.cfg.get("overlay", {}))
+        self.cfg["overlay"]["vignette"] = bool(self.vignette_var.get())
         self._persist()
 
     def _persist(self):
@@ -316,7 +365,6 @@ class ControlPanel:
             mode = "\U0001f5fa EXPLORATION"
         box = "\u2714" if snapshot.get("in_battle") and snapshot.get("box") else "\u2716"
         soul = "\u2714" if snapshot.get("soul") else "\u2716"
-        menu = "\u2714" if snapshot.get("menu") else "\u2716"
         bullets = len(snapshot.get("bullets", [])) if snapshot.get("in_battle") else 0
         color = COLOR_OK if snapshot.get("in_battle") else COLOR_DIM
         text = f"{mode}   Bo\u00eete {box}  \u00c2me {soul}  Proj {bullets}"

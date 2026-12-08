@@ -558,6 +558,8 @@ def main():
     bot_thread.start()
 
     overlay = Overlay(lambda: dict(state), lambda: (0, 0, 0, 0))
+    overlay.compact = bool(cfg.get("overlay", {}).get("compact", True))
+    overlay.vignette = bool(cfg.get("overlay", {}).get("vignette", False))
 
     keyboard.add_hotkey(cfg["keys"]["toggle_dodge"], lambda: flags.__setitem__("dodge", not flags["dodge"]))
     keyboard.add_hotkey(cfg["keys"]["toggle_overlay"], lambda: overlay.__setattr__("enabled", not overlay.enabled))

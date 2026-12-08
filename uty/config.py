@@ -15,6 +15,10 @@ def load_boss_profiles(path=None):
 DEFAULTS = {
     "window_title": "UNDERTALE YELLOW",
     "capture_fps": 60,
+    "overlay": {
+        "compact": True,
+        "vignette": False,
+    },
     "vision": {
         "box_white_min": 180,
         "min_box_area_ratio": 0.005,

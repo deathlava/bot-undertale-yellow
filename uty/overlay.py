@@ -53,6 +53,8 @@ class Overlay:
         self.get_state = get_state
         self.get_window_rect = get_window_rect
         self.enabled = False
+        self.compact = True
+        self.vignette = False
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._started = threading.Event()
         self._thread.start()
@@ -157,16 +159,18 @@ class Overlay:
         else:
             self.canvas.create_text(x + 6 + gw, y, text="—", anchor="e", fill="#4a4f58", font=("Segoe UI", 7, "bold"))
 
-    def _draw_scene(self, state):
+    def _draw_scene(self, state, compact=True):
         box = state.get("box")
         if not box:
             return
         bx, by, bw, bh = box
-        self.canvas.create_rectangle(bx, by, bx + bw, by + bh, outline=COLOR_BOX, width=2)
-        corner = min(18, bw // 4, bh // 4)
-        for cx, cy, dx, dy in [(bx, by, 1, 1), (bx + bw, by, -1, 1), (bx, by + bh, 1, -1), (bx + bw, by + bh, -1, -1)]:
-            self.canvas.create_line(cx, cy, cx + dx * corner, cy, fill=COLOR_BOX, width=4)
-            self.canvas.create_line(cx, cy, cx, cy + dy * corner, fill=COLOR_BOX, width=4)
+        lw = 1 if compact else 2
+        self.canvas.create_rectangle(bx, by, bx + bw, by + bh, outline=COLOR_BOX, width=lw)
+        if not compact:
+            corner = min(18, bw // 4, bh // 4)
+            for cx, cy, dx, dy in [(bx, by, 1, 1), (bx + bw, by, -1, 1), (bx, by + bh, 1, -1), (bx + bw, by + bh, -1, -1)]:
+                self.canvas.create_line(cx, cy, cx + dx * corner, cy, fill=COLOR_BOX, width=4)
+                self.canvas.create_line(cx, cy, cx, cy + dy * corner, fill=COLOR_BOX, width=4)
 
         for b in state.get("bullets", []):
             cx, cy = b["pos"]
@@ -175,25 +179,26 @@ class Overlay:
             vx, vy = b.get("vel", (0.0, 0.0))
             speed = math.hypot(vx, vy)
             if speed > 0.5:
-                scale = min(90.0, speed * 22.0) / speed
+                scale = min(50.0 if compact else 90.0, speed * 22.0) / speed
                 tx, ty = cx + vx * scale, cy + vy * scale
-                self.canvas.create_line(cx, cy, tx, ty, fill=color, width=2, dash=(4, 3))
-            self.canvas.create_oval(
-                cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
-                outline=color, width=1, stipple="gray50", fill=color,
-            )
-            self.canvas.create_oval(cx - r, cy - r, cx + r, cy + r, outline=color, width=2)
+                self.canvas.create_line(cx, cy, tx, ty, fill=color, width=1 if compact else 2, dash=(4, 3))
+            if not compact:
+                self.canvas.create_oval(
+                    cx - r - 3, cy - r - 3, cx + r + 3, cy + r + 3,
+                    outline=color, width=1, stipple="gray50", fill=color,
+                )
+            self.canvas.create_oval(cx - r, cy - r, cx + r, cy + r, outline=color, width=lw)
 
         soul = state.get("soul")
         if soul:
             cx, cy = soul
             target = state.get("dodge_target")
             direction = state.get("direction", "stay")
+            sr = 8 if compact else 11
             if target and direction != "stay":
                 tx, ty = target
-                self.canvas.create_line(cx, cy, tx, ty, fill=COLOR_SOUL, width=2, dash=(5, 4))
-                self.canvas.create_oval(tx - 7, ty - 7, tx + 7, ty + 7, outline=COLOR_SOUL, width=2)
-                self.canvas.create_oval(tx - 2, ty - 2, tx + 2, ty + 2, fill=COLOR_SOUL, outline="")
+                self.canvas.create_line(cx, cy, tx, ty, fill=COLOR_SOUL, width=1 if compact else 2, dash=(5, 4))
+                self.canvas.create_oval(tx - 6, ty - 6, tx + 6, ty + 6, outline=COLOR_SOUL, width=1 if compact else 2)
             elif direction != "stay":
                 vectors = {
                     "up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0),
@@ -203,8 +208,8 @@ class Overlay:
                 dx, dy = vectors[direction]
                 ax, ay = cx + dx * 46, cy + dy * 46
                 self.canvas.create_line(cx + dx * 14, cy + dy * 14, ax, ay, fill=COLOR_SOUL, width=3, arrow="last")
-            self.canvas.create_oval(cx - 11, cy - 11, cx + 11, cy + 11, outline=COLOR_SOUL, width=2)
-            self.canvas.create_oval(cx - 4, cy - 4, cx + 4, cy + 4, fill=COLOR_SOUL, outline="")
+            self.canvas.create_oval(cx - sr, cy - sr, cx + sr, cy + sr, outline=COLOR_SOUL, width=1 if compact else 2)
+            self.canvas.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=COLOR_SOUL, outline="")
 
     def _draw_attack_bar(self, state):
         bar = state.get("attack_bar")
@@ -245,6 +250,33 @@ class Overlay:
             fill=color, font=("Segoe UI", 9, "bold"),
         )
 
+    def _draw_mini(self, state):
+        on = bool(state.get("fullauto_enabled"))
+        flags = state.get("flags", {})
+        active = on or flags.get("dodge") or flags.get("battle")
+        color = COLOR_WARN if on else (COLOR_SAFE if active else "#4a4f58")
+        self.canvas.create_oval(10, 10, 20, 20, fill=color, outline="")
+
+    def _draw_compact_hud(self, state):
+        x = 12
+        y = 10
+        gw = 150
+        hp_ratio = state.get("hp_ratio")
+        danger = float(state.get("danger", 0.0))
+        rounded_rect(self.canvas, x - 4, y - 4, x + gw + 34, y + 22, 8, fill=COLOR_PANEL_BG, outline="#2a2f3a", width=1)
+        if hp_ratio is not None:
+            pct = max(0.0, min(1.0, float(hp_ratio)))
+            fill_w = max(3, int(gw * pct))
+            color = COLOR_SAFE if pct > 0.6 else (COLOR_WARN if pct > 0.35 else COLOR_DANGER)
+            self.canvas.create_rectangle(x, y, x + gw, y + 8, fill="#161a22", outline="")
+            self.canvas.create_rectangle(x, y, x + fill_w, y + 8, fill=color, outline="")
+        else:
+            self.canvas.create_text(x + gw / 2, y + 4, text="HP --", fill="#4a4f58", font=("Segoe UI", 7))
+        dcolor = self._danger_color(danger)
+        self.canvas.create_oval(x + gw + 10, y - 1, x + gw + 20, y + 9, fill=dcolor, outline="")
+        n = len(state.get("bullets", []))
+        self.canvas.create_text(x + gw + 26, y + 4, text=str(n), fill=COLOR_DIM, font=("Segoe UI", 7))
+
     def _tick(self):
         try:
             state = self.get_state()
@@ -255,12 +287,21 @@ class Overlay:
             self.root.attributes("-topmost", True)
             self.canvas.delete("all")
             if self.enabled:
-                if state.get("in_battle"):
-                    self._draw_scene(state)
-                    self._draw_attack_bar(state)
-                self._draw_vignette(state, w, h)
-                self._draw_hud(state, w)
-                self._draw_status(state)
+                in_battle = state.get("in_battle")
+                if self.compact:
+                    if in_battle:
+                        self._draw_scene(state, compact=True)
+                        self._draw_attack_bar(state)
+                        self._draw_compact_hud(state)
+                    else:
+                        self._draw_mini(state)
+                else:
+                    if in_battle:
+                        self._draw_scene(state, compact=False)
+                        self._draw_attack_bar(state)
+                    self._draw_vignette(state, w, h)
+                    self._draw_hud(state, w)
+                    self._draw_status(state)
         except Exception:
             pass
         self.root.after(33, self._tick)
