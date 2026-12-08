@@ -16,7 +16,7 @@ COLOR_ACCENT = "#3fd8ff"
 
 
 class ControlPanel:
-    def __init__(self, cfg, flags, state, state_lock, overlay, running, on_panic):
+    def __init__(self, cfg, flags, state, state_lock, overlay, running, on_panic, on_fullauto=None):
         self.cfg = cfg
         self.flags = flags
         self.state = state
@@ -24,11 +24,12 @@ class ControlPanel:
         self.overlay = overlay
         self.running = running
         self.on_panic = on_panic
+        self.on_fullauto = on_fullauto or (lambda on: None)
 
         self.root = tk.Tk()
         self.root.title("UTY Bot")
         self.root.configure(bg=COLOR_BG)
-        self.root.geometry("360x670")
+        self.root.geometry("360x730")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
 
@@ -138,6 +139,30 @@ class ControlPanel:
         )
         hint.pack(pady=(8, 10))
 
+        fullauto_frame = tk.Frame(self.root, bg=COLOR_CARD)
+        fullauto_frame.pack(fill="x", padx=14, pady=(8, 2))
+        self.vars["fullauto"] = tk.BooleanVar(value=False)
+        fa_cb = tk.Checkbutton(
+            fullauto_frame, text="🤖 FULL AUTO (tout le jeu tout seul)", variable=self.vars["fullauto"],
+            bg=COLOR_CARD, fg=COLOR_ACCENT, selectcolor="#0d0f14",
+            activebackground=COLOR_CARD, activeforeground=COLOR_ACCENT,
+            font=("Segoe UI", 10, "bold"), command=self._apply_fullauto, cursor="hand2",
+        )
+        fa_cb.pack(anchor="w", padx=6)
+        tk.Label(fullauto_frame, text="F2", bg=COLOR_CARD, fg=COLOR_ACCENT, font=("Consolas", 9, "bold")).pack(anchor="e", padx=8)
+
+        route_frame = tk.Frame(self.root, bg=COLOR_BG)
+        route_frame.pack(fill="x", padx=14)
+        tk.Label(route_frame, text="Route :", bg=COLOR_BG, fg=COLOR_FG, font=("Segoe UI", 9)).pack(side="left")
+        self.route_var = tk.StringVar(value=self.state.get("route", "Pacifiste"))
+        for name in ("Pacifiste", "Neutre", "Génocide"):
+            tk.Radiobutton(
+                route_frame, text=name, value=name, variable=self.route_var,
+                bg=COLOR_BG, fg=COLOR_FG, selectcolor="#0d0f14",
+                activebackground=COLOR_BG, activeforeground=COLOR_FG,
+                font=("Segoe UI", 9), command=self._apply_route, cursor="hand2",
+            ).pack(side="left", padx=4)
+
         self.root.protocol("WM_DELETE_WINDOW", self._panic)
         self._refresh()
 
@@ -184,6 +209,14 @@ class ControlPanel:
         self.vars["neutral"].set(bool(self.state.get("neutral_enabled", False)))
         self.vars["heal"].set(bool(self.state.get("heal_enabled", False)))
         self.vars["adventure"].set(bool(self.state.get("adventure_enabled", False)))
+        self.vars["fullauto"].set(bool(self.state.get("fullauto_enabled", False)))
+        self.route_var.set(self.state.get("route", "Pacifiste"))
+
+    def _apply_fullauto(self):
+        self.on_fullauto(self.vars["fullauto"].get())
+
+    def _apply_route(self):
+        self.state["route"] = self.route_var.get()
 
     def _open_debug(self):
         subprocess.Popen([sys.executable, sys.argv[0], "--debug"], cwd=".")

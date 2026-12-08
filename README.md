@@ -18,6 +18,7 @@ Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en dir
 | Auto neutre | `F5` | Attaque comme l'auto-kill, mais dès que le nom de l'ennemi passe en jaune (épargnable), il annule, va à MERCY et épargne |
 | Auto-soin | `F4` | Utilise le premier objet de l'inventaire quand les HP passent sous le seuil (35 %) |
 | Auto-aventure | `F3` | Explore l'overworld, parle aux PNJ, avance les dialogues (expérimental) |
+| **FULL AUTO** | `F2` | Active tout d'un coup — esquive + dialogue + aventure + auto-soin + style de combat selon la **route** choisie (Pacifiste / Neutre / Génocide) dans le panneau |
 | Arrêt d'urgence | `F12` | Coupe tout le bot instantanément |
 
 Tous ces modes sont aussi activables depuis la fenêtre de contrôle du bot.
@@ -58,6 +59,20 @@ Option à part pour laisser le bot explorer l'overworld tout seul :
 - Dès qu'un combat démarre, il lâche les flèches et laisse tes modes de combat (esquive, mercy/kill/neutre) prendre le relais
 
 **Limites honnêtes** : il ne connaît pas la carte ni les énigmes — il peut tourner en rond, se bloquer ou valider un choix de dialogue à ta place. Surveille-le et garde `F12` sous la main. Combine-le avec esquive + dialogue auto + un style de combat pour une partie entièrement automatisée.
+
+## Mode FULL AUTO (`F2`) — le jeu tout seul
+
+Une seule touche active **tout le bot selon la route choisie** dans le panneau (boutons radio *Pacifiste / Neutre / Génocide*, ou la case « 🤖 FULL AUTO ») :
+
+| Route | Ce que le bot fait tout seul |
+|---|---|
+| **Pacifiste** | Esquive + dialogue auto + aventure + auto-soin + **Mercy auto** (épargne tout le monde) |
+| **Neutre** | Esquive + dialogue auto + aventure + auto-soin + **Auto neutre** (attaque, puis épargne dès que le nom est jaune) |
+| **Génocide** | Esquive + dialogue auto + aventure + auto-soin + **Auto-kill** (frappe au centre à chaque tour) |
+
+Utilisation : lance le bot, choisis ta route dans le panneau, clique sur la fenêtre du jeu pour lui donner le focus, puis appuie sur `F2`. Le panneau montre toutes les options s'allumer en même temps. `F2` à nouveau ou `F12` pour tout couper.
+
+**Limites honnêtes** : les énigmes ne sont pas résolues, les mini-jeux spéciaux (mélange des tasses des Shufflers, phase rythme d'El Bailador) ne sont pas automatisés — les profils de boss dans `bosses.json` règlent l'esquive, et pour El Bailador le jeu propose l'option **Auto-Rhythm** intégrée. Les choix de dialogue importants (ex. tuer ou épargner à la fin d'un combat) peuvent être confirmés par le spam d'Entrée : surveille les scènes clés et garde `F12` sous la main.
 
 ## Mode full auto (pacifiste)
 

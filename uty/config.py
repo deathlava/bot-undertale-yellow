@@ -67,6 +67,7 @@ DEFAULTS = {
         "toggle_neutral": "f5",
         "toggle_heal": "f4",
         "toggle_adventure": "f3",
+        "toggle_fullauto": "f2",
         "hold_dialogue": "ctrl",
         "panic": "f12",
     },

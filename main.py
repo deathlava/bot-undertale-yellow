@@ -458,6 +458,8 @@ def main():
         "danger": 0.0,
         "flags": dict(flags),
         "battle_enabled": False,
+        "fullauto_enabled": False,
+        "route": "Pacifiste",
         "error": None,
     }
     state_lock = threading.Lock()
@@ -508,6 +510,23 @@ def main():
         cfg["keys"]["toggle_adventure"],
         lambda: state.__setitem__("adventure_enabled", not state.get("adventure_enabled", False)),
     )
+
+    def set_fullauto(on):
+        route = state.get("route", "Pacifiste")
+        state["fullauto_enabled"] = bool(on)
+        flags["dodge"] = bool(on)
+        state["dialogue_enabled"] = bool(on)
+        state["adventure_enabled"] = bool(on)
+        state["heal_enabled"] = bool(on)
+        state["mercy_enabled"] = bool(on) and route == "Pacifiste"
+        state["neutral_enabled"] = bool(on) and route == "Neutre"
+        state["kill_enabled"] = bool(on) and route == "Génocide"
+        print(f"FULL AUTO {'ON' if on else 'OFF'} (route {route})")
+
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_fullauto"],
+        lambda: set_fullauto(not state.get("fullauto_enabled", False)),
+    )
     keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 
     def overlay_rect():
@@ -517,7 +536,7 @@ def main():
 
     overlay.get_window_rect = overlay_rect
 
-    panel = ControlPanel(cfg, flags, state, state_lock, overlay, running, on_panic)
+    panel = ControlPanel(cfg, flags, state, state_lock, overlay, running, on_panic, on_fullauto=set_fullauto)
 
     def rect_pump():
         try:
