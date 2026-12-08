@@ -15,6 +15,33 @@ except Exception:
         pass
 
 
+def get_window_exe_name(hwnd):
+    import win32process
+
+    try:
+        _, pid = win32process.GetWindowThreadProcessId(hwnd)
+    except Exception:
+        return ""
+    PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    k32 = ctypes.windll.kernel32
+    handle = k32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(1024)
+        size = ctypes.c_ulong(1024)
+        if k32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+            return buf.value.rsplit("\\", 1)[-1]
+    except Exception:
+        pass
+    finally:
+        try:
+            k32.CloseHandle(handle)
+        except Exception:
+            pass
+    return ""
+
+
 def find_game_window(title_substring):
     matches = []
 
@@ -26,6 +53,51 @@ def find_game_window(title_substring):
 
     win32gui.EnumWindows(callback, None)
     return matches
+
+
+def list_windows_detailed():
+    windows = []
+
+    def callback(hwnd, _):
+        if not win32gui.IsWindowVisible(hwnd):
+            return
+        title = win32gui.GetWindowText(hwnd)
+        if not title.strip():
+            return
+        left, top, right, bottom = win32gui.GetClientRect(hwnd)
+        width, height = right - left, bottom - top
+        if width < 100 or height < 80:
+            return
+        exe = get_window_exe_name(hwnd)
+        windows.append({"hwnd": hwnd, "title": title, "exe": exe, "size": (width, height)})
+
+    win32gui.EnumWindows(callback, None)
+    return windows
+
+
+def find_game_window_auto(cfg):
+    keywords = ("undertale", "yellow", "game_maker", "uty")
+    candidates = []
+    for info in list_windows_detailed():
+        exe_lower = info["exe"].lower()
+        title_lower = info["title"].lower()
+        score = 0
+        if "undertale" in exe_lower:
+            score += 100
+        if cfg.get("window_exe") and cfg["window_exe"].lower() == exe_lower:
+            score += 200
+        if "undertale" in title_lower:
+            score += 50
+        elif "yellow" in title_lower:
+            score += 40
+        if any(k in exe_lower for k in keywords) or any(k in title_lower for k in keywords):
+            score += 10
+        if score > 0:
+            candidates.append((score, info))
+    if not candidates:
+        return []
+    candidates.sort(key=lambda item: -item[0])
+    return [(item[1]["hwnd"], item[1]["title"]) for item in candidates]
 
 
 def list_visible_windows():

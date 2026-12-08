@@ -68,9 +68,15 @@ Une fenêtre « Bot debug » s'ouvre et montre **ce que le bot voit réellement*
 - Si rien n'est détecté : appuie sur `s` dans la fenêtre debug (une image est sauvegardée dans `debug_frames/`) et envoie-la pour ajuster les seuils.
 - `Échap` quitte le mode debug.
 
-### Autres problèmes
+### Le bot ne trouve pas le jeu
 
-- **« Fenêtre introuvable »** : le bot liste les fenêtres ouvertes — mets le bon titre dans `window_title` (config.json).
+Le bot cherche maintenant le jeu **automatiquement** : d'abord par le titre de la fenêtre, puis par le **nom du programme** (ex. `UNDERTALE YELLOW.exe`). Pour voir la liste de tes fenêtres avec leur programme :
+
+```
+python main.py --list-windows
+```
+
+Copie le titre exact du jeu dans `window_title`, ou le nom du programme dans `window_exe` (config.json), et relance.
 - **Le bot esquive n'importe comment** : appuie sur `F9` pour l'aide visuelle ; si la boîte verte est mal placée, ajuste `vision.box_white_min`.
 - **L'âme n'est pas détectée** : le mode `F9` montre si le cercle apparaît ; le bot a maintenant un mode de secours qui détecte l'âme quelle que soit sa couleur (`soul_fallback` dans config.json).
 - **Le jeu ignore les touches** : lance le bot en administrateur, et **clique sur la fenêtre du jeu** pour qu'elle ait le focus avant d'activer `F8`.

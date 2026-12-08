@@ -139,8 +139,12 @@ class ControlPanel:
         self._sync_toggles()
         if snapshot.get("error"):
             self.status_label.config(text=f"❌ {snapshot['error']}", fg=COLOR_BAD)
+        elif snapshot.get("window_title"):
+            self.status_label.config(
+                text=f"✅ Jeu trouvé : {snapshot['window_title']}", fg=COLOR_OK
+            )
         else:
-            self.status_label.config(text="✅ Connecté au jeu", fg=COLOR_OK)
+            self.status_label.config(text="Recherche du jeu...", fg=COLOR_DIM)
         box = "✔" if snapshot.get("in_battle") and snapshot.get("box") else "✖"
         soul = "✔" if snapshot.get("soul") else "✖"
         bullets = len(snapshot.get("bullets", [])) if snapshot.get("in_battle") else 0

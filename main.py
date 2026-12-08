@@ -8,7 +8,15 @@ import keyboard
 
 from uty import vision
 from uty.battle import BattleAssist
-from uty.capture import WindowCapture, find_game_window, focus_window, list_visible_windows
+from uty.capture import (
+    WindowCapture,
+    find_game_window,
+    find_game_window_auto,
+    focus_window,
+    get_client_rect_screen,
+    list_visible_windows,
+    list_windows_detailed,
+)
 from uty.config import load_config, save_config
 from uty.dodge import choose_direction, direction_to_keys
 from uty.input_ctl import KeyController
@@ -20,19 +28,22 @@ def resolve_window(cfg):
     matches = find_game_window(cfg["window_title"])
     if matches:
         return matches[0]
-    print(f"Fenetre '{cfg['window_title']}' introuvable.")
-    titles = list_visible_windows()
-    fuzzy = [t for t in titles if any(k in t.lower() for k in ("undertale", "yellow", "game maker"))]
-    if fuzzy:
-        print("Fenetres probables :")
-        for t in fuzzy:
-            print(f"  - {t}")
-        print("-> mets a jour 'window_title' dans config.json avec un de ces titres.")
-    else:
-        print("Fenetres visibles actuellement (20 max) :")
-        for t in titles[:20]:
-            print(f"  - {t}")
+    auto = find_game_window_auto(cfg)
+    if auto:
+        print(f"Jeu detecte automatiquement : '{auto[0][1]}'")
+        return auto[0]
+    print(f"Jeu introuvable (titre '{cfg['window_title']}' et detection auto sans resultat).")
+    print("Fenetres visibles actuellement (titre | programme | taille) :")
+    for info in list_windows_detailed()[:25]:
+        print(f"  - {info['title'][:40]:40s} | {info['exe'][:30]:30s} | {info['size'][0]}x{info['size'][1]}")
+    print("-> trouve la ligne du jeu, puis mets son titre dans 'window_title' ou son programme dans 'window_exe' (config.json).")
     sys.exit(1)
+
+
+def list_windows_mode():
+    print("Fenetres visibles (titre | programme | taille) :")
+    for info in list_windows_detailed():
+        print(f"  - {info['title'][:50]:50s} | {info['exe'][:35]:35s} | {info['size'][0]}x{info['size'][1]}")
 
 
 def debug_mode(cfg):
@@ -188,9 +199,14 @@ def main():
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--calibrate", action="store_true", help="Selectionner la zone de la barre d'attaque")
     parser.add_argument("--debug", action="store_true", help="Voir ce que le bot detecte en temps reel")
+    parser.add_argument("--list-windows", action="store_true", help="Lister les fenetres ouvertes et leur programme")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+
+    if args.list_windows:
+        list_windows_mode()
+        return
 
     if args.debug:
         debug_mode(cfg)
@@ -248,11 +264,11 @@ def main():
 
     def rect_pump():
         try:
-            from uty.capture import get_client_rect_screen
-
-            hwnd = find_game_window(cfg["window_title"])
-            if hwnd:
-                rect = get_client_rect_screen(hwnd[0][0])
+            matches = find_game_window(cfg["window_title"])
+            if not matches:
+                matches = find_game_window_auto(cfg)
+            if matches:
+                rect = get_client_rect_screen(matches[0][0])
                 with state_lock:
                     state["window_rect"] = rect
         except Exception:
