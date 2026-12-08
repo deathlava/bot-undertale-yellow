@@ -25,7 +25,7 @@ class ControlPanel:
         self.root = tk.Tk()
         self.root.title("UTY Bot")
         self.root.configure(bg=COLOR_BG)
-        self.root.geometry("360x630")
+        self.root.geometry("360x670")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
 
@@ -70,6 +70,7 @@ class ControlPanel:
             "kill": tk.BooleanVar(value=False),
             "neutral": tk.BooleanVar(value=False),
             "heal": tk.BooleanVar(value=False),
+            "adventure": tk.BooleanVar(value=False),
         }
         self._make_toggle(toggles, "Esquive automatique", "F8", "dodge")
         self._make_toggle(toggles, "Aide visuelle (overlay)", "F9", "overlay")
@@ -79,6 +80,7 @@ class ControlPanel:
         self._make_toggle(toggles, "Auto-kill (attaque tout seul)", "F6", "kill")
         self._make_toggle(toggles, "Auto neutre (tue puis épargne)", "F5", "neutral")
         self._make_toggle(toggles, "Auto-soin (objet 1 si HP bas)", "F4", "heal")
+        self._make_toggle(toggles, "Auto-aventure (marche + parle, expérimental)", "F3", "adventure")
 
         buttons = tk.Frame(self.root, bg=COLOR_BG)
         buttons.pack(fill="x", padx=14, pady=(10, 4))
@@ -138,6 +140,8 @@ class ControlPanel:
             self.state["neutral_enabled"] = value
         elif key == "heal":
             self.state["heal_enabled"] = value
+        elif key == "adventure":
+            self.state["adventure_enabled"] = value
 
     def _sync_toggles(self):
         self.vars["dodge"].set(bool(self.flags["dodge"]))
@@ -148,6 +152,7 @@ class ControlPanel:
         self.vars["kill"].set(bool(self.state.get("kill_enabled", False)))
         self.vars["neutral"].set(bool(self.state.get("neutral_enabled", False)))
         self.vars["heal"].set(bool(self.state.get("heal_enabled", False)))
+        self.vars["adventure"].set(bool(self.state.get("adventure_enabled", False)))
 
     def _open_debug(self):
         subprocess.Popen([sys.executable, sys.argv[0], "--debug"], cwd=".")

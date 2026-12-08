@@ -186,6 +186,20 @@ def find_menu_selection(frame, cfg):
     return (centers, selected)
 
 
+def detect_overworld_dialogue(frame, cfg):
+    v = cfg["vision"]
+    height = frame.shape[0]
+    bottom = frame[int(height * 0.55) :, :]
+    hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(
+        hsv,
+        np.array([0, 0, v.get("dialogue_val_min", 225)], dtype=np.uint8),
+        np.array([180, v.get("dialogue_sat_max", 45), 255], dtype=np.uint8),
+    )
+    ratio = cv2.countNonZero(mask) / float(mask.shape[0] * mask.shape[1])
+    return ratio > float(v.get("dialogue_min_ratio", 0.22))
+
+
 def estimate_hp_width(frame, cfg):
     height = frame.shape[0]
     bottom = frame[int(height * 0.86) :, :]

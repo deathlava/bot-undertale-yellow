@@ -16,6 +16,8 @@ Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en dir
 | Mercy auto | `F7` | Navigue jusqu'à MERCY dans le menu de combat et épargne l'ennemi automatiquement |
 | Auto-kill | `F6` | Navigue jusqu'à FIGHT, confirme la cible et frappe au centre de la barre tout seul |
 | Auto neutre | `F5` | Attaque comme l'auto-kill, mais dès que le nom de l'ennemi passe en jaune (épargnable), il annule, va à MERCY et épargne |
+| Auto-soin | `F4` | Utilise le premier objet de l'inventaire quand les HP passent sous le seuil (35 %) |
+| Auto-aventure | `F3` | Explore l'overworld, parle aux PNJ, avance les dialogues (expérimental) |
 | Arrêt d'urgence | `F12` | Coupe tout le bot instantanément |
 
 Tous ces modes sont aussi activables depuis la fenêtre de contrôle du bot.
@@ -46,6 +48,16 @@ Le bot doit être lancé en administrateur pour que les touches soient reçues p
   ```
   Sélectionne à la souris la zone où la ligne blanche doit être frappée, puis appuie sur `Entrée`. Ensuite, `F10` activera l'auto-frappe.
 - Les choix d'histoire (FIGHT / ACT / ITEM / MERCY) restent **manuels** : le bot ne confirme jamais à ta place, pour ne pas casser une route pacifiste. Le mode Dialogue auto s'arrête d'ailleurs automatiquement quand ce menu apparaît. Attention : il peut confirmer un menu de type Oui/Non dans les dialogues — désactive-le (`F11`) avant un choix important.
+
+## Auto-aventure (`F3`, expérimental)
+
+Option à part pour laisser le bot explorer l'overworld tout seul :
+
+- Il **marche** en changeant de direction régulièrement, et si rien ne bouge à l'écran pendant 1,2 s (mur, obstacle), il essaie une autre direction
+- Il **parle aux PNJ** et fait défiler tous les dialogues (Entrée)
+- Dès qu'un combat démarre, il lâche les flèches et laisse tes modes de combat (esquive, mercy/kill/neutre) prendre le relais
+
+**Limites honnêtes** : il ne connaît pas la carte ni les énigmes — il peut tourner en rond, se bloquer ou valider un choix de dialogue à ta place. Surveille-le et garde `F12` sous la main. Combine-le avec esquive + dialogue auto + un style de combat pour une partie entièrement automatisée.
 
 ## Mode full auto (pacifiste)
 

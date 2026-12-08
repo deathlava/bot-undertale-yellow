@@ -4,6 +4,8 @@ import sys
 import threading
 import time
 
+import numpy as np
+
 import keyboard
 
 from uty import input_ctl, vision
@@ -153,6 +155,11 @@ def run_bot(cfg, flags, state, state_lock, running):
         hp_max_width = 0
         heal_phase = "idle"
         heal_phase_time = 0.0
+        adv_dir_index = 0
+        adv_dir_since = time.monotonic()
+        adv_stuck_since = None
+        adv_prev_small = None
+        adv_cycle = ["up", "right", "down", "left"]
 
         while running.is_set():
             loop_start = time.monotonic()
@@ -237,12 +244,13 @@ def run_bot(cfg, flags, state, state_lock, running):
                     attack_bar_x = box_roi[0] + bar_rel
                     attack_target_x = bx + bw / 2.0
             heal_auto = bool(state.get("heal_enabled", False))
+            adventure = bool(state.get("adventure_enabled", False))
             suppress_dialogue = fight_auto and kill_phase in ("target", "attack", "back_to_menu")
             suppress_dialogue = suppress_dialogue or (heal_auto and heal_phase == "item_pick")
             battle.tick(
                 attack_bar_x,
                 target_x=attack_target_x,
-                auto_dialogue=dialogue_auto and not suppress_dialogue,
+                auto_dialogue=(dialogue_auto or adventure) and not suppress_dialogue,
                 menu_detected=menu_detected,
             )
 
@@ -327,6 +335,34 @@ def run_bot(cfg, flags, state, state_lock, running):
 
             if flags["dodge"] and in_battle and soul is not None and direction != "stay":
                 controller.set_desired(direction_to_keys(direction))
+            elif adventure and not in_battle:
+                if vision.detect_overworld_dialogue(frame, cfg):
+                    controller.set_desired([])
+                    adv_stuck_since = None
+                    adv_dir_since = time.monotonic()
+                else:
+                    import cv2
+
+                    small = cv2.resize(frame, (32, 24))
+                    small = small.astype(np.int16)
+                    now_adv = time.monotonic()
+                    if adv_prev_small is not None:
+                        diff = float(np.abs(small - adv_prev_small).mean())
+                        if diff < 1.5:
+                            if adv_stuck_since is None:
+                                adv_stuck_since = now_adv
+                        else:
+                            adv_stuck_since = None
+                    adv_prev_small = small.copy()
+                    held = now_adv - adv_dir_since
+                    stuck = adv_stuck_since is not None and (now_adv - adv_stuck_since) > 1.2
+                    if stuck or held > 4.0:
+                        adv_dir_index = (adv_dir_index + 1) % len(adv_cycle)
+                        adv_dir_since = now_adv
+                        adv_stuck_since = None
+                    controller.set_desired([adv_cycle[adv_dir_index]])
+            elif adventure and in_battle and not flags["dodge"]:
+                controller.set_desired([])
             else:
                 controller.set_desired([])
 
@@ -446,6 +482,10 @@ def main():
     keyboard.add_hotkey(
         cfg["keys"]["toggle_heal"],
         lambda: state.__setitem__("heal_enabled", not state.get("heal_enabled", False)),
+    )
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_adventure"],
+        lambda: state.__setitem__("adventure_enabled", not state.get("adventure_enabled", False)),
     )
     keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 

@@ -11,6 +11,9 @@
     "menu_val_min": 120,
     "menu_hue_hi": 28,
     "menu_min_pixels": 250,
+    "dialogue_val_min": 225,
+    "dialogue_sat_max": 45,
+    "dialogue_min_ratio": 0.22,
     "spare_yellow_pixels": 150,
     "bullet_min_area": 2,
     "bullet_max_area": 6000,
@@ -49,6 +52,7 @@
     "toggle_kill": "f6",
     "toggle_neutral": "f5",
     "toggle_heal": "f4",
+    "toggle_adventure": "f3",
     "hold_dialogue": "ctrl",
     "panic": "f12"
   }
