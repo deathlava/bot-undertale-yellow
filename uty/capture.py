@@ -1,9 +1,18 @@
+import ctypes
 import time
 
 import win32con
 import win32gui
 import mss
 import numpy as np
+
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+except Exception:
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
 
 
 def find_game_window(title_substring):
@@ -17,6 +26,19 @@ def find_game_window(title_substring):
 
     win32gui.EnumWindows(callback, None)
     return matches
+
+
+def list_visible_windows():
+    windows = []
+
+    def callback(hwnd, _):
+        if win32gui.IsWindowVisible(hwnd):
+            title = win32gui.GetWindowText(hwnd)
+            if title.strip():
+                windows.append(title)
+
+    win32gui.EnumWindows(callback, None)
+    return windows
 
 
 def get_client_rect_screen(hwnd):

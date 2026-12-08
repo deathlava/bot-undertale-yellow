@@ -48,10 +48,27 @@ Le bot doit être lancé en administrateur pour que les touches soient reçues p
 
 ## Dépannage
 
-- **« Fenêtre introuvable »** : vérifie que le jeu est lancé et que `window_title` correspond au titre de la fenêtre.
+### Rien ne se passe / détection ratée ? Mode debug
+
+Lance le bot en mode debug **pendant un combat** :
+
+```
+python main.py --debug
+```
+
+Une fenêtre « Bot debug » s'ouvre et montre **ce que le bot voit réellement** : boîte de combat en vert, projectiles en rouge (avec leur trajectoire), âme en jaune. Une ligne d'état indique si chaque élément est détecté.
+
+- Si la fenêtre debug est **noire** : le jeu tourne en plein écran exclusif. Passe le jeu en **mode fenêtré** (Options du jeu) et relance.
+- Si rien n'est détecté : appuie sur `s` dans la fenêtre debug (une image est sauvegardée dans `debug_frames/`) et envoie-la pour ajuster les seuils.
+- `Échap` quitte le mode debug.
+
+### Autres problèmes
+
+- **« Fenêtre introuvable »** : le bot liste les fenêtres ouvertes — mets le bon titre dans `window_title` (config.json).
 - **Le bot esquive n'importe comment** : appuie sur `F9` pour l'aide visuelle ; si la boîte verte est mal placée, ajuste `vision.box_white_min`.
-- **L'âme n'est pas détectée** : mets `F9`, et si le cercle cyan n'apparaît pas, élargis `soul_hsv_ranges`.
-- **Le jeu ignore les touches** : lance le bot en administrateur.
+- **L'âme n'est pas détectée** : le mode `F9` montre si le cercle apparaît ; le bot a maintenant un mode de secours qui détecte l'âme quelle que soit sa couleur (`soul_fallback` dans config.json).
+- **Le jeu ignore les touches** : lance le bot en administrateur, et **clique sur la fenêtre du jeu** pour qu'elle ait le focus avant d'activer `F8`.
+- **Les cadres sont décalés par rapport au jeu** : c'était un problème d'échelle Windows (DPI) — corrigé automatiquement dans la dernière version, re-télécharge le ZIP.
 
 ## Avertissement
 

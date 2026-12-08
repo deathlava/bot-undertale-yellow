@@ -8,19 +8,77 @@ import keyboard
 
 from uty import input_ctl, vision
 from uty.battle import BattleAssist
-from uty.capture import WindowCapture, find_game_window, focus_window
+from uty.capture import WindowCapture, find_game_window, focus_window, list_visible_windows
 from uty.config import load_config, save_config
 from uty.dodge import choose_direction, direction_to_keys
 from uty.overlay import Overlay
 
 
+def resolve_window(cfg):
+    matches = find_game_window(cfg["window_title"])
+    if matches:
+        return matches[0]
+    print(f"Fenetre '{cfg['window_title']}' introuvable.")
+    titles = list_visible_windows()
+    fuzzy = [t for t in titles if any(k in t.lower() for k in ("undertale", "yellow", "game maker"))]
+    if fuzzy:
+        print("Fenetres probables :")
+        for t in fuzzy:
+            print(f"  - {t}")
+        print("-> mets a jour 'window_title' dans config.json avec un de ces titres.")
+    else:
+        print("Fenetres visibles actuellement (20 max) :")
+        for t in titles[:20]:
+            print(f"  - {t}")
+    sys.exit(1)
+
+
+def debug_mode(cfg):
+    import cv2
+    import os
+
+    hwnd, title = resolve_window(cfg)
+    print(f"DEBUG - fenetre : {title}")
+    focus_window(hwnd)
+    time.sleep(0.5)
+    cap = WindowCapture(hwnd)
+    os.makedirs("debug_frames", exist_ok=True)
+    print(
+        "Fenetre DEBUG ouverte. Vert = boite de combat, rouge = projectiles, "
+        "jaune/cyan = ame. Appuie sur 's' dans la fenetre debug pour sauver une image "
+        "dans debug_frames/, Echap pour quitter."
+    )
+    prev_bullets = []
+    prev_soul = None
+    saved = 0
+    while True:
+        frame = cap.grab()
+        box = vision.find_battle_box(frame, cfg)
+        soul = vision.find_soul(frame, box, cfg, prev_soul) if box else None
+        bullets = vision.find_bullets(frame, box, cfg, prev_bullets) if box else []
+        prev_bullets = bullets
+        prev_soul = soul
+        vis = vision.draw_debug(frame, box, soul, bullets)
+        status = f"frame={frame.shape[1]}x{frame.shape[0]} boite={'OUI' if box else 'NON'} ame={'OUI' if soul else 'NON'} projectiles={len(bullets)}"
+        cv2.rectangle(vis, (0, 0), (vis.shape[1], 26), (30, 30, 30), -1)
+        cv2.putText(vis, status, (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+        cv2.imshow("Bot debug", vis)
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("s"):
+            saved += 1
+            path = os.path.join("debug_frames", f"capture_{saved:03d}.png")
+            cv2.imwrite(path, frame)
+            print(f"Image sauvegardee : {path}")
+        if key == 27:
+            break
+    cap.close()
+    cv2.destroyAllWindows()
+
+
 def calibrate(cfg, config_path):
     import cv2
 
-    matches = find_game_window(cfg["window_title"])
-    if not matches:
-        print(f"Fenetre introuvable : {cfg['window_title']}")
-        sys.exit(1)
+    hwnd, _ = resolve_window(cfg)
     hwnd = matches[0][0]
     focus_window(hwnd)
     time.sleep(0.5)
@@ -40,19 +98,20 @@ def main():
     parser = argparse.ArgumentParser(description="Bot d'assistance Undertale Yellow")
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--calibrate", action="store_true", help="Selectionner la zone de la barre d'attaque")
+    parser.add_argument("--debug", action="store_true", help="Voir ce que le bot detecte en temps reel")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
+
+    if args.debug:
+        debug_mode(cfg)
+        return
 
     if args.calibrate:
         calibrate(cfg, args.config)
         return
 
-    matches = find_game_window(cfg["window_title"])
-    if not matches:
-        print(f"Fenetre '{cfg['window_title']}' introuvable. Lance le jeu d'abord.")
-        sys.exit(1)
-    hwnd, title = matches[0]
+    hwnd, title = resolve_window(cfg)
     print(f"Fenetre trouvee : {title}")
     focus_window(hwnd)
 

@@ -55,7 +55,19 @@ def find_soul(frame, box, cfg, prev_pos=None):
         lo = np.array(entry["lo"], dtype=np.uint8)
         hi = np.array(entry["hi"], dtype=np.uint8)
         mask |= cv2.inRange(hsv, lo, hi)
-    x, y, w, h = _clip_roi(inner_region(box, 3), frame.shape)
+    soul = _pick_soul_blob(mask, box, cfg, prev_pos)
+    if soul is None and v.get("soul_fallback", True):
+        sat = hsv[:, :, 1]
+        val = hsv[:, :, 2]
+        mask = ((sat > 120) & (val > 90)).astype(np.uint8) * 255
+        soul = _pick_soul_blob(mask, box, cfg, prev_pos)
+    return soul
+
+
+def _pick_soul_blob(mask, box, cfg, prev_pos):
+    v = cfg["vision"]
+    height, width = mask.shape[:2]
+    x, y, w, h = _clip_roi(inner_region(box, 2), mask.shape)
     roi_mask = np.zeros_like(mask)
     roi_mask[y : y + h, x : x + w] = mask[y : y + h, x : x + w]
     count, labels, stats, centroids = cv2.connectedComponentsWithStats(roi_mask, 8)
@@ -116,6 +128,25 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0):
             if best is not None:
                 b["vel"] = (b["pos"][0] - best["pos"][0], b["pos"][1] - best["pos"][1])
     return bullets
+
+
+def draw_debug(frame, box, soul, bullets):
+    vis = frame.copy()
+    if box:
+        x, y, w, h = box
+        cv2.rectangle(vis, (x, y), (x + w, y + h), (106, 255, 57), 2)
+    for b in bullets:
+        cx, cy = int(b["pos"][0]), int(b["pos"][1])
+        r = max(4, int(b.get("area", 16) ** 0.5) + 3)
+        cv2.circle(vis, (cx, cy), r, (65, 65, 255), 2)
+        vx, vy = b.get("vel", (0.0, 0.0))
+        if abs(vx) + abs(vy) > 0.5:
+            cv2.line(vis, (cx, cy), (int(cx + vx * 20), int(cy + vy * 20)), (65, 65, 255), 1)
+    if soul:
+        cx, cy = int(soul[0]), int(soul[1])
+        cv2.circle(vis, (cx, cy), 12, (255, 216, 63), 2)
+        cv2.circle(vis, (cx, cy), 3, (255, 216, 63), -1)
+    return vis
 
 
 def find_attack_bar(frame, roi):
