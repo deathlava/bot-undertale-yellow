@@ -9,11 +9,12 @@ import keyboard
 from uty import input_ctl, vision
 from uty.battle import BattleAssist
 from uty.capture import (
+    BROWSER_EXES,
     WindowCapture,
-    find_game_window,
     find_game_window_auto,
     focus_window,
     get_client_rect_screen,
+    get_window_exe_name,
     list_visible_windows,
     list_windows_detailed,
 )
@@ -24,14 +25,37 @@ from uty.overlay import Overlay
 from uty.panel import ControlPanel
 
 
-def resolve_window(cfg):
-    matches = find_game_window(cfg["window_title"])
-    if matches:
-        return matches[0]
+def _is_browser(exe_name):
+    exe_lower = (exe_name or "").lower()
+    return any(b in exe_lower for b in BROWSER_EXES)
+
+
+def resolve_window(cfg, verbose=True):
+    detailed = list_windows_detailed()
+    for info in detailed:
+        if "undertale" in info["exe"].lower():
+            if verbose:
+                print(f"Jeu detecte par programme : {info['exe']} ('{info['title']}')")
+            return info["hwnd"], info["title"]
+    for info in detailed:
+        if cfg["window_title"].lower() in info["title"].lower() and not _is_browser(info["exe"]):
+            if verbose:
+                print(f"Jeu detecte par titre : '{info['title']}' ({info['exe']})")
+            return info["hwnd"], info["title"]
+    configured_exe = (cfg.get("window_exe") or "").lower()
+    if configured_exe:
+        for info in detailed:
+            if configured_exe in info["exe"].lower():
+                if verbose:
+                    print(f"Jeu detecte par window_exe : {info['exe']} ('{info['title']}')")
+                return info["hwnd"], info["title"]
     auto = find_game_window_auto(cfg)
     if auto:
-        print(f"Jeu detecte automatiquement : '{auto[0][1]}'")
+        if verbose:
+            print(f"Jeu detecte automatiquement : '{auto[0][1]}'")
         return auto[0]
+    if not verbose:
+        return None
     print(f"Jeu introuvable (titre '{cfg['window_title']}' et detection auto sans resultat).")
     print("Fenetres visibles actuellement (titre | programme | taille) :")
     for info in list_windows_detailed()[:25]:
@@ -116,6 +140,7 @@ def run_bot(cfg, flags, state, state_lock, running):
         cap = WindowCapture(hwnd)
         with state_lock:
             state["window_title"] = title
+            state["window_exe"] = get_window_exe_name(hwnd)
         prev_bullets = []
         prev_soul = None
         prev_soul_time = time.monotonic()
@@ -374,11 +399,9 @@ def main():
 
     def rect_pump():
         try:
-            matches = find_game_window(cfg["window_title"])
-            if not matches:
-                matches = find_game_window_auto(cfg)
-            if matches:
-                rect = get_client_rect_screen(matches[0][0])
+            result = resolve_window(cfg, verbose=False)
+            if result:
+                rect = get_client_rect_screen(result[0])
                 with state_lock:
                     state["window_rect"] = rect
         except Exception:

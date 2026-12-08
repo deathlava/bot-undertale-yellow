@@ -160,9 +160,11 @@ class ControlPanel:
         if snapshot.get("error"):
             self.status_label.config(text=f"❌ {snapshot['error']}", fg=COLOR_BAD)
         elif snapshot.get("window_title"):
-            self.status_label.config(
-                text=f"✅ Jeu trouvé : {snapshot['window_title']}", fg=COLOR_OK
-            )
+            exe = snapshot.get("window_exe")
+            label = snapshot["window_title"]
+            if exe:
+                label = f"{label} ({exe})"
+            self.status_label.config(text=f"✅ Jeu trouvé : {label}", fg=COLOR_OK)
         else:
             self.status_label.config(text="Recherche du jeu...", fg=COLOR_DIM)
         box = "✔" if snapshot.get("in_battle") and snapshot.get("box") else "✖"
