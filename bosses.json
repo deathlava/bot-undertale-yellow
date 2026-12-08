@@ -2,8 +2,13 @@
   "profiles": [
     {
       "name": "Aucun (auto)",
-      "description": "Réglages génériques pour les combats normaux",
+      "description": "Réglages génériques pour les combats normaux (Froggit, Dunebud, Sir Slither, Cactony, Bowll...)",
       "dodge": {}
+    },
+    {
+      "name": "Decibat (Ruines sombres)",
+      "description": "Mini-boss musical : ondes sonores larges qui traversent la boîte. Reste dans les espaces entre les vagues.",
+      "dodge": { "lookahead_ms": 300, "safety_sigma": 70 }
     },
     {
       "name": "Dalv (Ruines sombres)",
@@ -11,18 +16,33 @@
       "dodge": { "lookahead_ms": 300, "safety_sigma": 70 }
     },
     {
-      "name": "El Bailador (Les Dunes)",
-      "description": "Attaques rythmées, vagues de projectiles rapides venant des côtés.",
+      "name": "Martlet (Snowdin)",
+      "description": "Plumes et rafales de vent. Attentif aux plumes qui reviennent en arrière.",
+      "dodge": { "lookahead_ms": 280, "safety_sigma": 60 }
+    },
+    {
+      "name": "El Bailador (Dunes)",
+      "description": "LE boss Guitar Hero : flèches/notes de rythme. Phase de danse à imiter = non automatisée, active l'option Auto-Rhythm du jeu (écran de mort) pour celle-là.",
       "dodge": { "lookahead_ms": 280, "safety_sigma": 55 }
     },
     {
-      "name": "Starlo (Snowdin)",
-      "description": "Balles rapides en étoile et tirs croisés. L'âme passe en jaune à un moment : il faut tirer (Z) sur les projectiles.",
-      "dodge": { "lookahead_ms": 260, "safety_sigma": 50 }
+      "name": "Feisty Four (Wild East)",
+      "description": "Quatre ennemis, attaques croisées de plusieurs côtés à la fois.",
+      "dodge": { "lookahead_ms": 280, "safety_sigma": 55 }
+    },
+    {
+      "name": "Starlo (Wild East)",
+      "description": "Première phase : l'âme est ENCHAÎNÉE (mouvement limité en cercle). Le bot esquive avec un rayon de sécurité réduit. Tirs de revolver rapides ensuite.",
+      "dodge": { "lookahead_ms": 260, "safety_sigma": 45 }
+    },
+    {
+      "name": "Guardener (East Mines)",
+      "description": "Machine de jardinage : lasers et projectiles en ligne. Bouge tôt.",
+      "dodge": { "lookahead_ms": 300, "safety_sigma": 60 }
     },
     {
       "name": "Axis (Steamworks)",
-      "description": "L'âme devient BLEUE (gravité) par moments : Haut = sauter, lâcher = tomber. Le bot saute automatiquement.",
+      "description": "L'âme devient BLEUE (gravité) par moments : Haut = sauter. Le bot saute automatiquement. Aussi des projectiles bleus/orange : gérés.",
       "dodge": { "lookahead_ms": 250, "safety_sigma": 55, "gravity": true }
     },
     {
@@ -31,8 +51,13 @@
       "dodge": { "lookahead_ms": 300, "safety_sigma": 65 }
     },
     {
+      "name": "Zenith Martlet (final pacifiste)",
+      "description": "Très dense, projectiles rapides multi-directions. Le plus dur après Flowey.",
+      "dodge": { "lookahead_ms": 300, "safety_sigma": 55 }
+    },
+    {
       "name": "Flowey (final)",
-      "description": "Patterns denses et changements de mode d'âme. Le plus dur : monte lookahead si besoin.",
+      "description": "Patterns denses et changements de mode d'âme. Monte lookahead si besoin.",
       "dodge": { "lookahead_ms": 300, "safety_sigma": 60, "gravity": true }
     }
   ]
