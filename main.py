@@ -153,11 +153,13 @@ def run_bot(cfg, flags, state, state_lock, running):
             prev_soul_time = now
 
             battle.enabled = bool(state.get("battle_enabled", False))
+            dialogue_auto = bool(state.get("dialogue_enabled", False))
+            menu_detected = vision.detect_battle_menu(frame, cfg) if dialogue_auto else False
             attack_bar_x = None
             attack_roi = cfg["battle"].get("attack_roi")
             if battle.enabled and attack_roi and not in_battle:
                 attack_bar_x = vision.find_attack_bar(frame, attack_roi)
-            battle.tick(attack_bar_x)
+            battle.tick(attack_bar_x, auto_dialogue=dialogue_auto, menu_detected=menu_detected)
 
             if flags["dodge"] and in_battle and soul is not None and direction != "stay":
                 controller.set_desired(direction_to_keys(direction))
@@ -175,7 +177,9 @@ def run_bot(cfg, flags, state, state_lock, running):
                     "dodge": flags["dodge"],
                     "battle": battle.enabled,
                     "overlay": flags["overlay"],
+                    "dialogue": dialogue_auto,
                 }
+                state["menu"] = menu_detected
 
             prev_bullets = bullets
             elapsed = time.monotonic() - loop_start
@@ -250,6 +254,10 @@ def main():
     keyboard.add_hotkey(
         cfg["keys"]["toggle_battle"],
         lambda: state.__setitem__("battle_enabled", not state.get("battle_enabled", False)),
+    )
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_dialogue"],
+        lambda: state.__setitem__("dialogue_enabled", not state.get("dialogue_enabled", False)),
     )
     keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 

@@ -4,14 +4,12 @@ import time
 import keyboard
 
 from . import input_ctl
-from .capture import sleep_ms
 
 
 class BattleAssist:
-    def __init__(self, cfg, hwnd_rect_provider):
+    def __init__(self, cfg, hwnd_rect_provider=None):
         self.cfg = cfg
         self.enabled = False
-        self.rect_provider = hwnd_rect_provider
         self._last_attack = 0.0
         self._last_dialogue = 0.0
         self._lock = threading.Lock()
@@ -19,7 +17,7 @@ class BattleAssist:
     def note_attack(self):
         self._last_attack = time.monotonic()
 
-    def tick(self, attack_bar_x):
+    def tick(self, attack_bar_x, auto_dialogue=False, menu_detected=False):
         b = self.cfg["battle"]
         now = time.monotonic()
         hold_key = self.cfg["keys"]["hold_dialogue"]
@@ -27,9 +25,11 @@ class BattleAssist:
             holding = keyboard.is_pressed(hold_key)
         except Exception:
             holding = False
-        if holding and (now - self._last_dialogue) * 1000.0 >= b["dialogue_interval_ms"]:
-            input_ctl.tap(b["dialogue_key"], 30)
-            self._last_dialogue = now
+        wants_dialogue = holding or (auto_dialogue and not menu_detected)
+        if wants_dialogue and attack_bar_x is None:
+            if (now - self._last_dialogue) * 1000.0 >= b["dialogue_interval_ms"]:
+                input_ctl.tap(b["dialogue_key"], 30)
+                self._last_dialogue = now
         if self.enabled and attack_bar_x is not None:
             roi = b.get("attack_roi")
             if roi:

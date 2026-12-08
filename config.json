@@ -6,6 +6,9 @@
     "min_box_area_ratio": 0.005,
     "max_box_area_ratio": 0.6,
     "bullet_white_min": 180,
+    "menu_hue_lo": 10,
+    "menu_hue_hi": 25,
+    "menu_min_pixels": 300,
     "bullet_min_area": 2,
     "bullet_max_area": 2500,
     "soul_min_area": 12,
@@ -37,6 +40,7 @@
     "toggle_dodge": "f8",
     "toggle_overlay": "f9",
     "toggle_battle": "f10",
+    "toggle_dialogue": "f11",
     "hold_dialogue": "ctrl",
     "panic": "f12"
   }

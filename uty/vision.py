@@ -130,6 +130,19 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0):
     return bullets
 
 
+def detect_battle_menu(frame, cfg):
+    v = cfg["vision"]
+    height = frame.shape[0]
+    bottom = frame[int(height * 0.6) :, :]
+    hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
+    lo = np.array(v.get("menu_hue_lo", 10), dtype=np.uint8), np.array(140, dtype=np.uint8), np.array(140, dtype=np.uint8)
+    hi = np.array(v.get("menu_hue_hi", 25), dtype=np.uint8), np.array(255, dtype=np.uint8), np.array(255, dtype=np.uint8)
+    lo = np.array([v.get("menu_hue_lo", 10), 140, 140], dtype=np.uint8)
+    hi = np.array([v.get("menu_hue_hi", 25), 255, 255], dtype=np.uint8)
+    mask = cv2.inRange(hsv, lo, hi)
+    return int(cv2.countNonZero(mask)) > int(v.get("menu_min_pixels", 300))
+
+
 def draw_debug(frame, box, soul, bullets):
     vis = frame.copy()
     if box:
