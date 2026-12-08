@@ -75,23 +75,31 @@ def list_windows_detailed():
     return windows
 
 
+BROWSER_EXES = (
+    "opera", "chrome", "msedge", "edge", "firefox", "brave", "vivaldi",
+    "discord", "steam", "spotify", "explorer", "notepad", "code",
+)
+
+
 def find_game_window_auto(cfg):
-    keywords = ("undertale", "yellow", "game_maker", "uty")
+    configured_exe = (cfg.get("window_exe") or "").lower()
     candidates = []
     for info in list_windows_detailed():
         exe_lower = info["exe"].lower()
         title_lower = info["title"].lower()
+        is_browser = any(b in exe_lower for b in BROWSER_EXES)
+        exe_match = configured_exe and configured_exe in exe_lower
+        if is_browser and not exe_match:
+            continue
         score = 0
         if "undertale" in exe_lower:
             score += 100
-        if cfg.get("window_exe") and cfg["window_exe"].lower() == exe_lower:
+        if exe_match:
             score += 200
         if "undertale" in title_lower:
-            score += 50
+            score += 30
         elif "yellow" in title_lower:
-            score += 40
-        if any(k in exe_lower for k in keywords) or any(k in title_lower for k in keywords):
-            score += 10
+            score += 20
         if score > 0:
             candidates.append((score, info))
     if not candidates:
