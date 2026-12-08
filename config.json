@@ -14,6 +14,7 @@
     "dialogue_val_min": 225,
     "dialogue_sat_max": 45,
     "dialogue_min_ratio": 0.22,
+    "battle_text_min_ratio": 0.02,
     "spare_yellow_pixels": 150,
     "bullet_min_area": 2,
     "bullet_max_area": 6000,

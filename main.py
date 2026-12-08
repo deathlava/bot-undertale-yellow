@@ -261,11 +261,20 @@ def run_bot(cfg, flags, state, state_lock, running):
             adventure = bool(state.get("adventure_enabled", False))
             suppress_dialogue = fight_auto and kill_phase in ("target", "attack", "back_to_menu")
             suppress_dialogue = suppress_dialogue or (heal_auto and heal_phase == "item_pick")
+            battle_text = False
+            if in_battle and box and (dialogue_auto or adventure) and not suppress_dialogue:
+                battle_text = vision.detect_battle_text(frame, box, cfg)
+                if battle_text and (soul is not None or menu_detected):
+                    selection_now = vision.find_menu_selection(frame, cfg)
+                    soul_choosing = selection_now is not None and selection_now[1] is not None
+                    if soul_choosing or soul is not None:
+                        battle_text = False
             battle.tick(
                 attack_bar_x,
                 target_x=attack_target_x,
                 auto_dialogue=(dialogue_auto or adventure) and not suppress_dialogue,
                 menu_detected=menu_detected,
+                text_detected=battle_text,
             )
 
             if fight_auto and menu_detected and kill_phase == "menu":

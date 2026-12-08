@@ -17,7 +17,7 @@ class BattleAssist:
     def note_attack(self):
         self._last_attack = time.monotonic()
 
-    def tick(self, attack_bar_x, target_x=None, auto_dialogue=False, menu_detected=False):
+    def tick(self, attack_bar_x, target_x=None, auto_dialogue=False, menu_detected=False, text_detected=False):
         b = self.cfg["battle"]
         now = time.monotonic()
         hold_key = self.cfg["keys"]["hold_dialogue"]
@@ -25,7 +25,7 @@ class BattleAssist:
             holding = keyboard.is_pressed(hold_key)
         except Exception:
             holding = False
-        wants_dialogue = holding or (auto_dialogue and not menu_detected)
+        wants_dialogue = holding or (auto_dialogue and (text_detected or not menu_detected))
         confirm_key = b.get("dialogue_key", "enter")
         if wants_dialogue and attack_bar_x is None:
             if (now - self._last_dialogue) * 1000.0 >= b["dialogue_interval_ms"]:

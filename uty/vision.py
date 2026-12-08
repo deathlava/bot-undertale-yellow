@@ -221,6 +221,20 @@ def find_menu_selection(frame, cfg):
     return (centers, selected)
 
 
+def detect_battle_text(frame, box, cfg):
+    v = cfg["vision"]
+    x, y, w, h = _clip_roi(inner_region(box, 6), frame.shape)
+    roi = frame[y : y + h, x : x + w]
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(
+        hsv,
+        np.array([0, 0, v.get("dialogue_val_min", 225)], dtype=np.uint8),
+        np.array([180, v.get("dialogue_sat_max", 45), 255], dtype=np.uint8),
+    )
+    ratio = cv2.countNonZero(mask) / float(mask.shape[0] * mask.shape[1])
+    return ratio > float(v.get("battle_text_min_ratio", 0.02))
+
+
 def detect_overworld_dialogue(frame, cfg):
     v = cfg["vision"]
     height = frame.shape[0]
