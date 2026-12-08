@@ -6,7 +6,7 @@ import time
 
 import keyboard
 
-from uty import vision
+from uty import input_ctl, vision
 from uty.battle import BattleAssist
 from uty.capture import (
     WindowCapture,
@@ -121,6 +121,7 @@ def run_bot(cfg, flags, state, state_lock, running):
         prev_soul_time = time.monotonic()
         soul_speed = float(cfg["dodge"]["soul_speed_px_s"])
         frame_interval = 1.0 / max(1, cfg["capture_fps"])
+        last_menu_action = 0.0
 
         while running.is_set():
             loop_start = time.monotonic()
@@ -154,12 +155,28 @@ def run_bot(cfg, flags, state, state_lock, running):
 
             battle.enabled = bool(state.get("battle_enabled", False))
             dialogue_auto = bool(state.get("dialogue_enabled", False))
-            menu_detected = vision.detect_battle_menu(frame, cfg) if dialogue_auto else False
+            mercy_auto = bool(state.get("mercy_enabled", False))
+            menu_detected = vision.detect_battle_menu(frame, cfg) if (dialogue_auto or mercy_auto) else False
             attack_bar_x = None
             attack_roi = cfg["battle"].get("attack_roi")
             if battle.enabled and attack_roi and not in_battle:
                 attack_bar_x = vision.find_attack_bar(frame, attack_roi)
             battle.tick(attack_bar_x, auto_dialogue=dialogue_auto, menu_detected=menu_detected)
+
+            if mercy_auto and menu_detected:
+                selection = vision.find_menu_selection(frame, cfg)
+                if selection:
+                    centers, selected = selection
+                    last_index = len(centers) - 1
+                    now_menu = time.monotonic()
+                    if selected is None:
+                        pass
+                    elif selected < last_index and (now_menu - last_menu_action) > 0.2:
+                        input_ctl.tap("right", 40)
+                        last_menu_action = now_menu
+                    elif selected == last_index and (now_menu - last_menu_action) > 0.5:
+                        input_ctl.tap("z", 40)
+                        last_menu_action = now_menu
 
             if flags["dodge"] and in_battle and soul is not None and direction != "stay":
                 controller.set_desired(direction_to_keys(direction))
@@ -258,6 +275,10 @@ def main():
     keyboard.add_hotkey(
         cfg["keys"]["toggle_dialogue"],
         lambda: state.__setitem__("dialogue_enabled", not state.get("dialogue_enabled", False)),
+    )
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_mercy"],
+        lambda: state.__setitem__("mercy_enabled", not state.get("mercy_enabled", False)),
     )
     keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 

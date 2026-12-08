@@ -25,7 +25,7 @@ class ControlPanel:
         self.root = tk.Tk()
         self.root.title("UTY Bot")
         self.root.configure(bg=COLOR_BG)
-        self.root.geometry("360x470")
+        self.root.geometry("360x510")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
 
@@ -62,11 +62,13 @@ class ControlPanel:
             "overlay": tk.BooleanVar(value=flags["overlay"]),
             "battle": tk.BooleanVar(value=False),
             "dialogue": tk.BooleanVar(value=False),
+            "mercy": tk.BooleanVar(value=False),
         }
         self._make_toggle(toggles, "Esquive automatique", "F8", "dodge")
         self._make_toggle(toggles, "Aide visuelle (overlay)", "F9", "overlay")
         self._make_toggle(toggles, "Assist combat (auto-frappe)", "F10", "battle")
         self._make_toggle(toggles, "Dialogue auto (avance tout seul)", "F11", "dialogue")
+        self._make_toggle(toggles, "Mercy auto (épargne l'ennemi)", "F7", "mercy")
 
         buttons = tk.Frame(self.root, bg=COLOR_BG)
         buttons.pack(fill="x", padx=14, pady=(10, 4))
@@ -118,12 +120,15 @@ class ControlPanel:
             self.state["battle_enabled"] = value
         elif key == "dialogue":
             self.state["dialogue_enabled"] = value
+        elif key == "mercy":
+            self.state["mercy_enabled"] = value
 
     def _sync_toggles(self):
         self.vars["dodge"].set(bool(self.flags["dodge"]))
         self.vars["overlay"].set(bool(self.flags.get("overlay", False)))
         self.vars["battle"].set(bool(self.state.get("battle_enabled", False)))
         self.vars["dialogue"].set(bool(self.state.get("dialogue_enabled", False)))
+        self.vars["mercy"].set(bool(self.state.get("mercy_enabled", False)))
 
     def _open_debug(self):
         subprocess.Popen([sys.executable, sys.argv[0], "--debug"], cwd=".")

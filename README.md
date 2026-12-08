@@ -13,6 +13,7 @@ Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en dir
 | Assistance combat | `F10` | Frappe automatiquement au bon moment pendant le mini-jeu d'attaque (barre blanche au centre) |
 | Avance du texte | `Ctrl` maintenu | Envoie des `Z` pour faire défiler les dialogues vite |
 | Dialogue auto | `F11` | Avance les dialogues tout seul, et se met en pause quand le menu de combat (FIGHT/ACT/ITEM/MERCY) est ouvert |
+| Mercy auto | `F7` | Navigue jusqu'à MERCY dans le menu de combat et épargne l'ennemi automatiquement |
 | Arrêt d'urgence | `F12` | Coupe tout le bot instantanément |
 
 Tous ces modes sont aussi activables depuis la fenêtre de contrôle du bot.
@@ -43,6 +44,10 @@ Le bot doit être lancé en administrateur pour que les touches soient reçues p
   ```
   Sélectionne à la souris la zone où la ligne blanche doit être frappée, puis appuie sur `Entrée`. Ensuite, `F10` activera l'auto-frappe.
 - Les choix d'histoire (FIGHT / ACT / ITEM / MERCY) restent **manuels** : le bot ne confirme jamais à ta place, pour ne pas casser une route pacifiste. Le mode Dialogue auto s'arrête d'ailleurs automatiquement quand ce menu apparaît. Attention : il peut confirmer un menu de type Oui/Non dans les dialogues — désactive-le (`F11`) avant un choix important.
+
+## Mode full auto (pacifiste)
+
+Active **Esquive automatique + Dialogue auto + Mercy auto** : les combats se jouent entièrement tout seuls — le bot esquive les attaques, fait avancer les dialogues, sélectionne MERCY et épargne l'ennemi. Tu n'as plus qu'à regarder (et à gérer l'exploration et les objets).
 
 ## Réglages (`config.json`)
 

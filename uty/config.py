@@ -44,6 +44,7 @@ DEFAULTS = {
         "toggle_overlay": "f9",
         "toggle_battle": "f10",
         "toggle_dialogue": "f11",
+        "toggle_mercy": "f7",
         "hold_dialogue": "ctrl",
         "panic": "f12",
     },

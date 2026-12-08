@@ -130,6 +130,54 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0):
     return bullets
 
 
+def find_menu_selection(frame, cfg):
+    v = cfg["vision"]
+    height = frame.shape[0]
+    bottom = frame[int(height * 0.6) :, :]
+    hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
+    orange = cv2.inRange(
+        hsv,
+        np.array([v.get("menu_hue_lo", 10), 140, 140], dtype=np.uint8),
+        np.array([v.get("menu_hue_hi", 25), 255, 255], dtype=np.uint8),
+    )
+    count, labels, stats, centroids = cv2.connectedComponentsWithStats(orange, 8)
+    buttons = []
+    min_area = int(v.get("menu_min_pixels", 300))
+    for i in range(1, count):
+        area = int(stats[i, cv2.CC_STAT_AREA])
+        if area < min_area:
+            continue
+        if int(stats[i, cv2.CC_STAT_WIDTH]) < 30:
+            continue
+        buttons.append((float(centroids[i][0]), float(centroids[i][1]), area))
+    buttons.sort(key=lambda b: b[0])
+    if len(buttons) < 2:
+        return None
+    centers = [(b[0], b[1]) for b in buttons]
+    red = cv2.inRange(hsv, np.array([0, 110, 110], dtype=np.uint8), np.array([10, 255, 255], dtype=np.uint8))
+    red |= cv2.inRange(hsv, np.array([170, 110, 110], dtype=np.uint8), np.array([180, 255, 255], dtype=np.uint8))
+    count2, _, stats2, cent2 = cv2.connectedComponentsWithStats(red, 8)
+    soul_x = None
+    best_area = 0
+    for i in range(1, count2):
+        area = int(stats2[i, cv2.CC_STAT_AREA])
+        if v["soul_min_area"] <= area <= v["soul_max_area"] and area > best_area:
+            best_area = area
+            soul_x = float(cent2[i][0])
+    if soul_x is None:
+        return (centers, None)
+    selected = None
+    best_dist = None
+    for idx, (cx, cy) in enumerate(centers):
+        dist = abs(soul_x - cx)
+        if best_dist is None or dist < best_dist:
+            best_dist = dist
+            selected = idx
+    if best_dist is not None and best_dist > 120:
+        selected = None
+    return (centers, selected)
+
+
 def detect_battle_menu(frame, cfg):
     v = cfg["vision"]
     height = frame.shape[0]
