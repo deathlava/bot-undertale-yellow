@@ -15,6 +15,7 @@ Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en dir
 | Dialogue auto | `F11` | Avance les dialogues tout seul, et se met en pause quand le menu de combat (FIGHT/ACT/ITEM/MERCY) est ouvert |
 | Mercy auto | `F7` | Navigue jusqu'à MERCY dans le menu de combat et épargne l'ennemi automatiquement |
 | Auto-kill | `F6` | Navigue jusqu'à FIGHT, confirme la cible et frappe au centre de la barre tout seul |
+| Auto neutre | `F5` | Attaque comme l'auto-kill, mais dès que le nom de l'ennemi passe en jaune (épargnable), il annule, va à MERCY et épargne |
 | Arrêt d'urgence | `F12` | Coupe tout le bot instantanément |
 
 Tous ces modes sont aussi activables depuis la fenêtre de contrôle du bot.
@@ -53,6 +54,10 @@ Active **Esquive automatique + Dialogue auto + Mercy auto** : les combats se jou
 ## Mode full auto (génocide)
 
 Active **Esquive automatique + Dialogue auto + Auto-kill** : le bot choisit FIGHT, confirme la cible et frappe au centre de la barre à chaque tour. N'active pas Mercy auto en même temps — choisis un des deux styles de combat.
+
+## Mode full auto (neutre)
+
+Active **Esquive automatique + Dialogue auto + Auto neutre** : le bot attaque les ennemis, mais dès que leur nom passe en jaune dans la liste de cible (signe qu'ils sont épargnables), il annule avec X, va jusqu'à MERCY et les épargne. C'est le comportement typique d'une route neutre. Nécessite que **Dialogue auto** soit activé pour confirmer l'épargne.
 
 ## Réglages (`config.json`)
 

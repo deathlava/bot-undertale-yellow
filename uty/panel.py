@@ -25,7 +25,7 @@ class ControlPanel:
         self.root = tk.Tk()
         self.root.title("UTY Bot")
         self.root.configure(bg=COLOR_BG)
-        self.root.geometry("360x550")
+        self.root.geometry("360x590")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
 
@@ -64,6 +64,7 @@ class ControlPanel:
             "dialogue": tk.BooleanVar(value=False),
             "mercy": tk.BooleanVar(value=False),
             "kill": tk.BooleanVar(value=False),
+            "neutral": tk.BooleanVar(value=False),
         }
         self._make_toggle(toggles, "Esquive automatique", "F8", "dodge")
         self._make_toggle(toggles, "Aide visuelle (overlay)", "F9", "overlay")
@@ -71,6 +72,7 @@ class ControlPanel:
         self._make_toggle(toggles, "Dialogue auto (avance tout seul)", "F11", "dialogue")
         self._make_toggle(toggles, "Mercy auto (épargne l'ennemi)", "F7", "mercy")
         self._make_toggle(toggles, "Auto-kill (attaque tout seul)", "F6", "kill")
+        self._make_toggle(toggles, "Auto neutre (tue puis épargne)", "F5", "neutral")
 
         buttons = tk.Frame(self.root, bg=COLOR_BG)
         buttons.pack(fill="x", padx=14, pady=(10, 4))
@@ -126,6 +128,8 @@ class ControlPanel:
             self.state["mercy_enabled"] = value
         elif key == "kill":
             self.state["kill_enabled"] = value
+        elif key == "neutral":
+            self.state["neutral_enabled"] = value
 
     def _sync_toggles(self):
         self.vars["dodge"].set(bool(self.flags["dodge"]))
@@ -134,6 +138,7 @@ class ControlPanel:
         self.vars["dialogue"].set(bool(self.state.get("dialogue_enabled", False)))
         self.vars["mercy"].set(bool(self.state.get("mercy_enabled", False)))
         self.vars["kill"].set(bool(self.state.get("kill_enabled", False)))
+        self.vars["neutral"].set(bool(self.state.get("neutral_enabled", False)))
 
     def _open_debug(self):
         subprocess.Popen([sys.executable, sys.argv[0], "--debug"], cwd=".")

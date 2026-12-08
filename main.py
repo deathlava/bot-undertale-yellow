@@ -159,28 +159,43 @@ def run_bot(cfg, flags, state, state_lock, running):
             dialogue_auto = bool(state.get("dialogue_enabled", False))
             mercy_auto = bool(state.get("mercy_enabled", False))
             kill_auto = bool(state.get("kill_enabled", False))
+            neutral_auto = bool(state.get("neutral_enabled", False))
+            fight_auto = kill_auto or neutral_auto
             now_loop = time.monotonic()
-            if kill_auto and kill_phase == "target" and now_loop - kill_phase_time > 0.5:
-                input_ctl.tap("z", 40)
-                kill_phase = "attack"
-                kill_phase_time = now_loop
+            if fight_auto and kill_phase == "target" and now_loop - kill_phase_time > 0.45:
+                if neutral_auto and box is not None:
+                    yellow = vision.count_yellow_in_box(frame, box, cfg)
+                    if yellow >= int(cfg["vision"].get("spare_yellow_pixels", 150)):
+                        input_ctl.tap("x", 40)
+                        kill_phase = "back_to_menu"
+                        kill_phase_time = now_loop
+                    else:
+                        input_ctl.tap("z", 40)
+                        kill_phase = "attack"
+                        kill_phase_time = now_loop
+                else:
+                    input_ctl.tap("z", 40)
+                    kill_phase = "attack"
+                    kill_phase_time = now_loop
             if kill_phase == "attack" and (not in_battle or now_loop - kill_phase_time > 5.0):
                 kill_phase = "idle"
-            menu_detected = vision.detect_battle_menu(frame, cfg) if (dialogue_auto or mercy_auto or kill_auto) else False
-            if kill_auto and menu_detected and kill_phase != "menu":
+            if kill_phase == "back_to_menu" and now_loop - kill_phase_time > 3.0:
+                kill_phase = "idle"
+            menu_detected = vision.detect_battle_menu(frame, cfg) if (dialogue_auto or mercy_auto or fight_auto) else False
+            if fight_auto and menu_detected and kill_phase in ("idle", "attack"):
                 kill_phase = "menu"
             attack_bar_x = None
             attack_roi = cfg["battle"].get("attack_roi")
             if battle.enabled and attack_roi and not in_battle:
                 attack_bar_x = vision.find_attack_bar(frame, attack_roi)
-            suppress_dialogue = kill_auto and kill_phase in ("target", "attack")
+            suppress_dialogue = fight_auto and kill_phase in ("target", "attack", "back_to_menu")
             battle.tick(
                 attack_bar_x,
                 auto_dialogue=dialogue_auto and not suppress_dialogue,
                 menu_detected=menu_detected,
             )
 
-            if kill_auto and menu_detected and kill_phase == "menu":
+            if fight_auto and menu_detected and kill_phase == "menu":
                 selection = vision.find_menu_selection(frame, cfg)
                 if selection:
                     centers, selected = selection
@@ -195,7 +210,22 @@ def run_bot(cfg, flags, state, state_lock, running):
                         last_menu_action = now_menu
                         kill_phase = "target"
                         kill_phase_time = now_menu
-            elif kill_auto and kill_phase == "attack" and in_battle and box:
+            elif neutral_auto and kill_phase == "back_to_menu" and menu_detected:
+                selection = vision.find_menu_selection(frame, cfg)
+                if selection:
+                    centers, selected = selection
+                    last_index = len(centers) - 1
+                    now_menu = time.monotonic()
+                    if selected is None:
+                        pass
+                    elif selected < last_index and (now_menu - last_menu_action) > 0.2:
+                        input_ctl.tap("right", 40)
+                        last_menu_action = now_menu
+                    elif selected == last_index and (now_menu - last_menu_action) > 0.4:
+                        input_ctl.tap("z", 40)
+                        last_menu_action = now_menu
+                        kill_phase = "idle"
+            elif fight_auto and kill_phase == "attack" and in_battle and box:
                 bx, by, bw, bh = box
                 box_roi = (bx + 8, by + 8, max(10, bw - 16), max(10, bh - 16))
                 bar_rel = vision.find_attack_bar(frame, box_roi)
@@ -326,6 +356,10 @@ def main():
     keyboard.add_hotkey(
         cfg["keys"]["toggle_kill"],
         lambda: state.__setitem__("kill_enabled", not state.get("kill_enabled", False)),
+    )
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_neutral"],
+        lambda: state.__setitem__("neutral_enabled", not state.get("neutral_enabled", False)),
     )
     keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 

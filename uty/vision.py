@@ -178,6 +178,19 @@ def find_menu_selection(frame, cfg):
     return (centers, selected)
 
 
+def count_yellow_in_box(frame, box, cfg):
+    v = cfg["vision"]
+    x, y, w, h = _clip_roi(inner_region(box, 6), frame.shape)
+    roi = frame[y : y + h, x : x + w]
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(
+        hsv,
+        np.array([20, 140, 140], dtype=np.uint8),
+        np.array([35, 255, 255], dtype=np.uint8),
+    )
+    return int(cv2.countNonZero(mask))
+
+
 def detect_battle_menu(frame, cfg):
     v = cfg["vision"]
     height = frame.shape[0]
