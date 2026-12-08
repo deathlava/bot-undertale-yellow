@@ -6,12 +6,14 @@ import time
 
 import keyboard
 
-from uty import input_ctl, vision
+from uty import vision
 from uty.battle import BattleAssist
 from uty.capture import WindowCapture, find_game_window, focus_window, list_visible_windows
 from uty.config import load_config, save_config
 from uty.dodge import choose_direction, direction_to_keys
+from uty.input_ctl import KeyController
 from uty.overlay import Overlay
+from uty.panel import ControlPanel
 
 
 def resolve_window(cfg):
@@ -79,7 +81,6 @@ def calibrate(cfg, config_path):
     import cv2
 
     hwnd, _ = resolve_window(cfg)
-    hwnd = matches[0][0]
     focus_window(hwnd)
     time.sleep(0.5)
     cap = WindowCapture(hwnd)
@@ -94,6 +95,94 @@ def calibrate(cfg, config_path):
         print(f"attack_roi enregistre : {cfg['battle']['attack_roi']}")
 
 
+def run_bot(cfg, flags, state, state_lock, running):
+    controller = KeyController()
+    battle = BattleAssist(cfg, None)
+    cap = None
+    try:
+        hwnd, title = resolve_window(cfg)
+        focus_window(hwnd)
+        cap = WindowCapture(hwnd)
+        with state_lock:
+            state["window_title"] = title
+        prev_bullets = []
+        prev_soul = None
+        prev_soul_time = time.monotonic()
+        soul_speed = float(cfg["dodge"]["soul_speed_px_s"])
+        frame_interval = 1.0 / max(1, cfg["capture_fps"])
+
+        while running.is_set():
+            loop_start = time.monotonic()
+            frame = cap.grab()
+            box = vision.find_battle_box(frame, cfg)
+            soul = vision.find_soul(frame, box, cfg, prev_soul) if box else None
+            bullets = vision.find_bullets(frame, box, cfg, prev_bullets) if box else []
+
+            in_battle = box is not None
+            direction = "stay"
+            danger = 0.0
+            now = time.monotonic()
+            if in_battle and soul is not None:
+                direction = choose_direction(soul, bullets, box, cfg)
+                sigma = cfg["dodge"]["safety_sigma"]
+                for b in bullets:
+                    px = b["pos"][0] + b["vel"][0]
+                    py = b["pos"][1] + b["vel"][1]
+                    dist2 = (soul[0] - px) ** 2 + (soul[1] - py) ** 2
+                    danger = max(danger, math.exp(-dist2 / (2 * sigma * sigma)))
+                if direction != "stay" and prev_soul is not None:
+                    dt = now - prev_soul_time
+                    moved = math.hypot(soul[0] - prev_soul[0], soul[1] - prev_soul[1])
+                    if dt > 0:
+                        measured = moved / dt
+                        if 10.0 < measured < 3000.0:
+                            soul_speed = 0.9 * soul_speed + 0.1 * measured
+                    cfg["dodge"]["soul_speed_px_s"] = soul_speed
+            prev_soul = soul
+            prev_soul_time = now
+
+            battle.enabled = bool(state.get("battle_enabled", False))
+            attack_bar_x = None
+            attack_roi = cfg["battle"].get("attack_roi")
+            if battle.enabled and attack_roi and not in_battle:
+                attack_bar_x = vision.find_attack_bar(frame, attack_roi)
+            battle.tick(attack_bar_x)
+
+            if flags["dodge"] and in_battle and soul is not None and direction != "stay":
+                controller.set_desired(direction_to_keys(direction))
+            else:
+                controller.set_desired([])
+
+            with state_lock:
+                state["in_battle"] = in_battle
+                state["box"] = box if in_battle else None
+                state["soul"] = soul if in_battle else None
+                state["bullets"] = bullets if in_battle else []
+                state["direction"] = direction
+                state["danger"] = danger
+                state["flags"] = {
+                    "dodge": flags["dodge"],
+                    "battle": battle.enabled,
+                    "overlay": flags["overlay"],
+                }
+
+            prev_bullets = bullets
+            elapsed = time.monotonic() - loop_start
+            remaining = frame_interval - elapsed
+            if remaining > 0:
+                time.sleep(remaining)
+    except SystemExit:
+        with state_lock:
+            state["error"] = "Fenetre du jeu introuvable"
+    except Exception as exc:
+        with state_lock:
+            state["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        controller.release_all()
+        if cap:
+            cap.close()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Bot d'assistance Undertale Yellow")
     parser.add_argument("--config", default="config.json")
@@ -106,145 +195,77 @@ def main():
     if args.debug:
         debug_mode(cfg)
         return
-
     if args.calibrate:
         calibrate(cfg, args.config)
         return
 
-    hwnd, title = resolve_window(cfg)
-    print(f"Fenetre trouvee : {title}")
-    focus_window(hwnd)
-
-    cap = WindowCapture(hwnd)
-    running = threading.Event()
-    running.set()
-
+    flags = {"dodge": False, "overlay": True}
     state = {
         "in_battle": False,
         "box": None,
         "soul": None,
         "bullets": [],
+        "direction": "stay",
+        "danger": 0.0,
+        "flags": dict(flags),
+        "battle_enabled": False,
+        "error": None,
     }
     state_lock = threading.Lock()
-    flags = {"dodge": False, "overlay": True}
+    running = threading.Event()
+    running.set()
 
-    battle = BattleAssist(cfg, lambda: cap.window_rect())
+    kctrl = KeyController()
 
-    def print_status():
-        print(
-            f"[esquive={'ON' if flags['dodge'] else 'OFF'}] "
-            f"[overlay={'ON' if overlay.enabled else 'OFF'}] "
-            f"[assist combat={'ON' if battle.enabled else 'OFF'}]"
-        )
-
-    def toggle_dodge():
-        flags["dodge"] = not flags["dodge"]
-        print_status()
-
-    def toggle_overlay():
-        overlay.enabled = not overlay.enabled
-        print_status()
-
-    def toggle_battle():
-        battle.enabled = not battle.enabled
-        print_status()
-
-    def panic():
-        print("Arret d'urgence.")
-        input_ctl.release_all()
+    def on_panic():
+        print("Arret du bot.")
+        kctrl.release_all()
         running.clear()
 
-    overlay = Overlay(lambda: dict(state), lambda: cap.window_rect())
-    overlay.enabled = flags["overlay"]
+    panic_hotkey = on_panic
 
-    keyboard.add_hotkey(cfg["keys"]["toggle_dodge"], toggle_dodge)
-    keyboard.add_hotkey(cfg["keys"]["toggle_overlay"], toggle_overlay)
-    keyboard.add_hotkey(cfg["keys"]["toggle_battle"], toggle_battle)
-    keyboard.add_hotkey(cfg["keys"]["panic"], panic)
+    bot_thread = threading.Thread(target=run_bot, args=(cfg, flags, state, state_lock, running), daemon=True)
+    bot_thread.start()
 
-    print_status()
-    print(
-        "Raccourcis : "
-        f"{cfg['keys']['toggle_dodge'].upper()} esquive, "
-        f"{cfg['keys']['toggle_overlay'].upper()} overlay, "
-        f"{cfg['keys']['toggle_battle'].upper()} assist combat, "
-        f"{cfg['keys']['hold_dialogue']} (maintenu) avance le texte, "
-        f"{cfg['keys']['panic'].upper()} quitter."
+    overlay = Overlay(lambda: dict(state), lambda: (0, 0, 0, 0))
+
+    keyboard.add_hotkey(cfg["keys"]["toggle_dodge"], lambda: flags.__setitem__("dodge", not flags["dodge"]))
+    keyboard.add_hotkey(cfg["keys"]["toggle_overlay"], lambda: overlay.__setattr__("enabled", not overlay.enabled))
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_battle"],
+        lambda: state.__setitem__("battle_enabled", not state.get("battle_enabled", False)),
     )
+    keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 
-    prev_bullets = []
-    prev_soul = None
-    frame_interval = 1.0 / max(1, cfg["capture_fps"])
-    last_dodge = 0.0
+    def overlay_rect():
+        with state_lock:
+            rect = state.get("window_rect")
+        return rect if rect else (0, 0, 0, 0)
 
-    try:
-        while running.is_set():
-            loop_start = time.monotonic()
-            frame = cap.grab()
-            box = vision.find_battle_box(frame, cfg)
-            soul = vision.find_soul(frame, box, cfg, prev_soul) if box else None
-            bullets = vision.find_bullets(frame, box, cfg, prev_bullets) if box else []
+    overlay.get_window_rect = overlay_rect
 
-            in_battle = box is not None
-            with state_lock:
-                state["in_battle"] = in_battle
-                if in_battle:
-                    state["box"] = box
-                    state["soul"] = soul
-                    state["bullets"] = bullets
-                else:
-                    state["box"] = None
-                    state["soul"] = None
-                    state["bullets"] = []
+    panel = ControlPanel(cfg, flags, state, state_lock, overlay, running, on_panic)
 
-            direction = "stay"
-            danger = 0.0
-            if in_battle and soul is not None:
-                direction = choose_direction(soul, bullets, box, cfg)
-                sigma = cfg["dodge"]["safety_sigma"]
-                for b in bullets:
-                    bx_pred = b["pos"][0] + b["vel"][0]
-                    by_pred = b["pos"][1] + b["vel"][1]
-                    dist2 = (soul[0] - bx_pred) ** 2 + (soul[1] - by_pred) ** 2
-                    danger = max(danger, math.exp(-dist2 / (2 * sigma * sigma)))
+    def rect_pump():
+        try:
+            from uty.capture import get_client_rect_screen
 
-            with state_lock:
-                state["direction"] = direction
-                state["danger"] = danger
-                state["flags"] = {
-                    "dodge": flags["dodge"],
-                    "battle": battle.enabled,
-                    "overlay": overlay.enabled,
-                }
+            hwnd = find_game_window(cfg["window_title"])
+            if hwnd:
+                rect = get_client_rect_screen(hwnd[0][0])
+                with state_lock:
+                    state["window_rect"] = rect
+        except Exception:
+            pass
+        if running.is_set() and panel.root.winfo_exists():
+            panel.root.after(500, rect_pump)
 
-            attack_bar_x = None
-            attack_roi = cfg["battle"].get("attack_roi")
-            if battle.enabled and attack_roi and not in_battle:
-                attack_bar_x = vision.find_attack_bar(frame, attack_roi)
-            battle.tick(attack_bar_x)
+    rect_pump()
+    panel.run()
 
-            if flags["dodge"] and in_battle and soul is not None:
-                now = time.monotonic()
-                if (now - last_dodge) * 1000.0 >= cfg["dodge"]["cooldown_ms"]:
-                    if direction != "stay":
-                        keys = direction_to_keys(direction)
-                        input_ctl.press_keys(keys, cfg["dodge"]["step_ms"])
-                    last_dodge = now
-
-            prev_bullets = bullets
-            prev_soul = soul
-
-            elapsed = time.monotonic() - loop_start
-            remaining = frame_interval - elapsed
-            if remaining > 0:
-                time.sleep(remaining)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        input_ctl.release_all()
-        overlay.close()
-        cap.close()
-        print("Bot arrete.")
+    running.clear()
+    bot_thread.join(timeout=3)
+    print("Bot arrete.")
 
 
 if __name__ == "__main__":

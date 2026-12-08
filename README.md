@@ -2,6 +2,8 @@
 
 Bot local pour t'aider à survivre dans **Undertale Yellow** (jeu fan-made, solo). Il fonctionne en lisant l'écran du jeu et en envoyant des touches de clavier — aucune modification du jeu, aucun fichier du jeu touché.
 
+Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en direct : plus besoin du terminal. Le déplacement de l'âme est **fluide** (le bot maintient les touches comme un humain) et il estime lui-même la vitesse de l'âme pour mieux prédire les trajectoires.
+
 ## Modes
 
 | Mode | Touche | Effet |
@@ -11,6 +13,8 @@ Bot local pour t'aider à survivre dans **Undertale Yellow** (jeu fan-made, solo
 | Assistance combat | `F10` | Frappe automatiquement au bon moment pendant le mini-jeu d'attaque (barre blanche au centre) |
 | Avance du texte | `Ctrl` maintenu | Envoie des `Z` pour faire défiler les dialogues vite |
 | Arrêt d'urgence | `F12` | Coupe tout le bot instantanément |
+
+Tous ces modes sont aussi activables depuis la fenêtre de contrôle du bot.
 
 ## Installation (Windows)
 
@@ -23,6 +27,8 @@ Bot local pour t'aider à survivre dans **Undertale Yellow** (jeu fan-made, solo
    ```
    python main.py
    ```
+
+   Une fenêtre « UTY Bot » s'ouvre : active **Esquive automatique** d'un clic (ou avec `F8`). Les boutons **Debug** et **Calibrer** ouvrent les outils correspondants, et **Panique** coupe tout.
 
 Le bot doit être lancé en administrateur pour que les touches soient reçues par le jeu et pour lire la fenêtre.
 
