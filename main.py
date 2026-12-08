@@ -1,4 +1,5 @@
 import argparse
+import math
 import sys
 import threading
 import time
@@ -129,7 +130,6 @@ def main():
             with state_lock:
                 state["in_battle"] = in_battle
                 if in_battle:
-                    wl, wt, _, _ = cap.window_rect()
                     state["box"] = box
                     state["soul"] = soul
                     state["bullets"] = bullets
@@ -137,6 +137,26 @@ def main():
                     state["box"] = None
                     state["soul"] = None
                     state["bullets"] = []
+
+            direction = "stay"
+            danger = 0.0
+            if in_battle and soul is not None:
+                direction = choose_direction(soul, bullets, box, cfg)
+                sigma = cfg["dodge"]["safety_sigma"]
+                for b in bullets:
+                    bx_pred = b["pos"][0] + b["vel"][0]
+                    by_pred = b["pos"][1] + b["vel"][1]
+                    dist2 = (soul[0] - bx_pred) ** 2 + (soul[1] - by_pred) ** 2
+                    danger = max(danger, math.exp(-dist2 / (2 * sigma * sigma)))
+
+            with state_lock:
+                state["direction"] = direction
+                state["danger"] = danger
+                state["flags"] = {
+                    "dodge": flags["dodge"],
+                    "battle": battle.enabled,
+                    "overlay": overlay.enabled,
+                }
 
             attack_bar_x = None
             attack_roi = cfg["battle"].get("attack_roi")
@@ -147,7 +167,6 @@ def main():
             if flags["dodge"] and in_battle and soul is not None:
                 now = time.monotonic()
                 if (now - last_dodge) * 1000.0 >= cfg["dodge"]["cooldown_ms"]:
-                    direction = choose_direction(soul, bullets, box, cfg)
                     if direction != "stay":
                         keys = direction_to_keys(direction)
                         input_ctl.press_keys(keys, cfg["dodge"]["step_ms"])
