@@ -17,7 +17,7 @@ class BattleAssist:
     def note_attack(self):
         self._last_attack = time.monotonic()
 
-    def tick(self, attack_bar_x, auto_dialogue=False, menu_detected=False):
+    def tick(self, attack_bar_x, target_x=None, auto_dialogue=False, menu_detected=False):
         b = self.cfg["battle"]
         now = time.monotonic()
         hold_key = self.cfg["keys"]["hold_dialogue"]
@@ -31,11 +31,8 @@ class BattleAssist:
             if (now - self._last_dialogue) * 1000.0 >= b["dialogue_interval_ms"]:
                 input_ctl.tap(confirm_key, 50)
                 self._last_dialogue = now
-        if self.enabled and attack_bar_x is not None:
-            roi = b.get("attack_roi")
-            if roi:
-                target_x = roi[0] + roi[2] * b["attack_target_x_ratio"]
-                tol = b["attack_tolerance_px"]
-                if abs(attack_bar_x - target_x) <= tol and (now - self._last_attack) * 1000.0 >= b["attack_cooldown_ms"]:
-                    input_ctl.tap(confirm_key, 50)
-                    self._last_attack = now
+        if self.enabled and attack_bar_x is not None and target_x is not None:
+            tol = b["attack_tolerance_px"]
+            if abs(attack_bar_x - target_x) <= tol and (now - self._last_attack) * 1000.0 >= b["attack_cooldown_ms"]:
+                input_ctl.tap(confirm_key, 50)
+                self._last_attack = now

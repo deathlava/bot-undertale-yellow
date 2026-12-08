@@ -25,7 +25,7 @@ class ControlPanel:
         self.root = tk.Tk()
         self.root.title("UTY Bot")
         self.root.configure(bg=COLOR_BG)
-        self.root.geometry("360x590")
+        self.root.geometry("360x630")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
 
@@ -54,6 +54,10 @@ class ControlPanel:
             card, text="Danger : —", bg=COLOR_CARD, fg=COLOR_DIM, font=("Segoe UI", 8)
         )
         self.danger_label.pack(anchor="w")
+        self.hp_label = tk.Label(
+            card, text="HP : —", bg=COLOR_CARD, fg=COLOR_DIM, font=("Segoe UI", 8, "bold")
+        )
+        self.hp_label.pack(anchor="w")
 
         toggles = tk.Frame(self.root, bg=COLOR_BG)
         toggles.pack(fill="x", padx=14, pady=2)
@@ -65,6 +69,7 @@ class ControlPanel:
             "mercy": tk.BooleanVar(value=False),
             "kill": tk.BooleanVar(value=False),
             "neutral": tk.BooleanVar(value=False),
+            "heal": tk.BooleanVar(value=False),
         }
         self._make_toggle(toggles, "Esquive automatique", "F8", "dodge")
         self._make_toggle(toggles, "Aide visuelle (overlay)", "F9", "overlay")
@@ -73,6 +78,7 @@ class ControlPanel:
         self._make_toggle(toggles, "Mercy auto (épargne l'ennemi)", "F7", "mercy")
         self._make_toggle(toggles, "Auto-kill (attaque tout seul)", "F6", "kill")
         self._make_toggle(toggles, "Auto neutre (tue puis épargne)", "F5", "neutral")
+        self._make_toggle(toggles, "Auto-soin (objet 1 si HP bas)", "F4", "heal")
 
         buttons = tk.Frame(self.root, bg=COLOR_BG)
         buttons.pack(fill="x", padx=14, pady=(10, 4))
@@ -130,6 +136,8 @@ class ControlPanel:
             self.state["kill_enabled"] = value
         elif key == "neutral":
             self.state["neutral_enabled"] = value
+        elif key == "heal":
+            self.state["heal_enabled"] = value
 
     def _sync_toggles(self):
         self.vars["dodge"].set(bool(self.flags["dodge"]))
@@ -139,6 +147,7 @@ class ControlPanel:
         self.vars["mercy"].set(bool(self.state.get("mercy_enabled", False)))
         self.vars["kill"].set(bool(self.state.get("kill_enabled", False)))
         self.vars["neutral"].set(bool(self.state.get("neutral_enabled", False)))
+        self.vars["heal"].set(bool(self.state.get("heal_enabled", False)))
 
     def _open_debug(self):
         subprocess.Popen([sys.executable, sys.argv[0], "--debug"], cwd=".")
@@ -187,6 +196,15 @@ class ControlPanel:
             self.danger_label.config(text=f"Danger : {label}", fg=color)
         else:
             self.danger_label.config(text="Danger : — (hors combat)", fg=COLOR_DIM)
+        hp_ratio = snapshot.get("hp_ratio")
+        if hp_ratio is not None:
+            pct = int(hp_ratio * 100)
+            if snapshot.get("hp_low"):
+                self.hp_label.config(text=f"HP : {pct}%  ⚠ BAS", fg=COLOR_BAD)
+            else:
+                self.hp_label.config(text=f"HP : {pct}%", fg=COLOR_OK if pct > 60 else COLOR_WARN)
+        else:
+            self.hp_label.config(text="HP : —", fg=COLOR_DIM)
         self.root.after(200, self._refresh)
 
     def run(self):

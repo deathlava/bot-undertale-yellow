@@ -150,6 +150,9 @@ def run_bot(cfg, flags, state, state_lock, running):
         kill_phase = "idle"
         kill_phase_time = 0.0
         confirm_key = cfg["battle"].get("dialogue_key", "enter")
+        hp_max_width = 0
+        heal_phase = "idle"
+        heal_phase_time = 0.0
 
         while running.is_set():
             loop_start = time.monotonic()
@@ -183,6 +186,12 @@ def run_bot(cfg, flags, state, state_lock, running):
             prev_soul = soul
             prev_soul_time = now
 
+            hp_width = vision.estimate_hp_width(frame, cfg)
+            if hp_width is not None and hp_width > hp_max_width:
+                hp_max_width = hp_width
+            hp_ratio = (hp_width / hp_max_width) if (hp_width is not None and hp_max_width > 0) else None
+            hp_low = bool(hp_ratio is not None and hp_ratio < float(cfg["battle"].get("low_hp_ratio", 0.35)))
+
             battle.enabled = bool(state.get("battle_enabled", False))
             dialogue_auto = bool(state.get("dialogue_enabled", False))
             mercy_auto = bool(state.get("mercy_enabled", False))
@@ -213,12 +222,26 @@ def run_bot(cfg, flags, state, state_lock, running):
             if fight_auto and menu_detected and kill_phase in ("idle", "attack"):
                 kill_phase = "menu"
             attack_bar_x = None
+            attack_target_x = None
             attack_roi = cfg["battle"].get("attack_roi")
             if battle.enabled and attack_roi and not in_battle:
                 attack_bar_x = vision.find_attack_bar(frame, attack_roi)
+                if attack_bar_x is not None:
+                    attack_bar_x += attack_roi[0]
+                    attack_target_x = attack_roi[0] + attack_roi[2] * cfg["battle"]["attack_target_x_ratio"]
+            elif battle.enabled and in_battle and box:
+                bx, by, bw, bh = box
+                box_roi = (bx + 8, by + 8, max(10, bw - 16), max(10, bh - 16))
+                bar_rel = vision.find_attack_bar(frame, box_roi)
+                if bar_rel is not None:
+                    attack_bar_x = box_roi[0] + bar_rel
+                    attack_target_x = bx + bw / 2.0
+            heal_auto = bool(state.get("heal_enabled", False))
             suppress_dialogue = fight_auto and kill_phase in ("target", "attack", "back_to_menu")
+            suppress_dialogue = suppress_dialogue or (heal_auto and heal_phase == "item_pick")
             battle.tick(
                 attack_bar_x,
+                target_x=attack_target_x,
                 auto_dialogue=dialogue_auto and not suppress_dialogue,
                 menu_detected=menu_detected,
             )
@@ -279,6 +302,29 @@ def run_bot(cfg, flags, state, state_lock, running):
                         input_ctl.tap(confirm_key, 50)
                         last_menu_action = now_menu
 
+            if heal_phase == "item_pick" and now_loop - heal_phase_time > 0.5:
+                input_ctl.tap(confirm_key, 50)
+                heal_phase = "cooldown"
+                heal_phase_time = now_loop
+            if heal_phase == "cooldown" and now_loop - heal_phase_time > 1.5:
+                heal_phase = "idle"
+            if heal_auto and hp_low and menu_detected and heal_phase == "idle":
+                selection = vision.find_menu_selection(frame, cfg)
+                if selection:
+                    centers, selected = selection
+                    now_menu = time.monotonic()
+                    item_index = 2 if len(centers) > 2 else len(centers) - 1
+                    if selected is None:
+                        pass
+                    elif selected != item_index and (now_menu - last_menu_action) > 0.2:
+                        input_ctl.tap("right" if selected < item_index else "left", 40)
+                        last_menu_action = now_menu
+                    elif selected == item_index and (now_menu - last_menu_action) > 0.5:
+                        input_ctl.tap(confirm_key, 50)
+                        last_menu_action = now_menu
+                        heal_phase = "item_pick"
+                        heal_phase_time = now_menu
+
             if flags["dodge"] and in_battle and soul is not None and direction != "stay":
                 controller.set_desired(direction_to_keys(direction))
             else:
@@ -298,6 +344,13 @@ def run_bot(cfg, flags, state, state_lock, running):
                     "dialogue": dialogue_auto,
                 }
                 state["menu"] = menu_detected
+                state["hp_ratio"] = hp_ratio
+                state["hp_low"] = hp_low
+                state["attack_bar"] = (
+                    (attack_bar_x, attack_target_x)
+                    if attack_bar_x is not None and attack_target_x is not None
+                    else None
+                )
 
             prev_bullets = bullets
 
@@ -389,6 +442,10 @@ def main():
     keyboard.add_hotkey(
         cfg["keys"]["toggle_neutral"],
         lambda: state.__setitem__("neutral_enabled", not state.get("neutral_enabled", False)),
+    )
+    keyboard.add_hotkey(
+        cfg["keys"]["toggle_heal"],
+        lambda: state.__setitem__("heal_enabled", not state.get("heal_enabled", False)),
     )
     keyboard.add_hotkey(cfg["keys"]["panic"], panic_hotkey)
 

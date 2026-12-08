@@ -186,6 +186,27 @@ def find_menu_selection(frame, cfg):
     return (centers, selected)
 
 
+def estimate_hp_width(frame, cfg):
+    height = frame.shape[0]
+    bottom = frame[int(height * 0.86) :, :]
+    hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(
+        hsv,
+        np.array([20, 140, 140], dtype=np.uint8),
+        np.array([35, 255, 255], dtype=np.uint8),
+    )
+    count, labels, stats, centroids = cv2.connectedComponentsWithStats(mask, 8)
+    best = 0
+    for i in range(1, count):
+        area = int(stats[i, cv2.CC_STAT_AREA])
+        if area < 150:
+            continue
+        w = int(stats[i, cv2.CC_STAT_WIDTH])
+        if w > best:
+            best = w
+    return best if best > 0 else None
+
+
 def count_yellow_in_box(frame, box, cfg):
     v = cfg["vision"]
     x, y, w, h = _clip_roi(inner_region(box, 6), frame.shape)

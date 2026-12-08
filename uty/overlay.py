@@ -145,11 +145,26 @@ class Overlay:
             if self.enabled:
                 if state.get("in_battle"):
                     self._draw_scene(state)
+                    self._draw_attack_bar(state)
+                if state.get("hp_low"):
+                    self.canvas.create_rectangle(3, 3, w - 3, h - 3, outline=COLOR_DANGER, width=6)
                 self._draw_hud(state, w)
                 self._draw_status(state)
         except Exception:
             pass
         self.root.after(33, self._tick)
+
+    def _draw_attack_bar(self, state):
+        bar = state.get("attack_bar")
+        if not bar:
+            return
+        bar_x, target_x = bar
+        box = state.get("box")
+        if not box:
+            return
+        bx, by, bw, bh = box
+        self.canvas.create_line(target_x, by, target_x, by + bh, fill=COLOR_SAFE, width=2, dash=(3, 3))
+        self.canvas.create_line(bar_x, by, bar_x, by + bh, fill="#ffffff", width=3)
 
     def _draw_status(self, state):
         y = self.root.winfo_height() - 30

@@ -41,6 +41,7 @@ DEFAULTS = {
         "attack_cooldown_ms": 600,
         "dialogue_key": "enter",
         "dialogue_interval_ms": 120,
+        "low_hp_ratio": 0.35,
     },
     "keys": {
         "toggle_dodge": "f8",
@@ -50,6 +51,7 @@ DEFAULTS = {
         "toggle_mercy": "f7",
         "toggle_kill": "f6",
         "toggle_neutral": "f5",
+        "toggle_heal": "f4",
         "hold_dialogue": "ctrl",
         "panic": "f12",
     },
