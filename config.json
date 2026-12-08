@@ -6,12 +6,14 @@
     "min_box_area_ratio": 0.005,
     "max_box_area_ratio": 0.6,
     "bullet_white_min": 180,
-    "menu_hue_lo": 10,
-    "menu_hue_hi": 25,
-    "menu_min_pixels": 300,
+    "menu_hue_lo": 8,
+    "menu_sat_min": 120,
+    "menu_val_min": 120,
+    "menu_hue_hi": 28,
+    "menu_min_pixels": 250,
     "spare_yellow_pixels": 150,
     "bullet_min_area": 2,
-    "bullet_max_area": 2500,
+    "bullet_max_area": 6000,
     "soul_min_area": 12,
     "soul_max_area": 900,
     "soul_fallback": true,
@@ -22,7 +24,7 @@
     ]
   },
   "dodge": {
-    "lookahead_ms": 220,
+    "lookahead_ms": 250,
     "step_ms": 45,
     "cooldown_ms": 15,
     "margin": 8,
@@ -34,8 +36,8 @@
     "attack_target_x_ratio": 0.5,
     "attack_tolerance_px": 14,
     "attack_cooldown_ms": 600,
-    "dialogue_key": "z",
-    "dialogue_interval_ms": 90
+    "dialogue_key": "enter",
+    "dialogue_interval_ms": 120
   },
   "keys": {
     "toggle_dodge": "f8",

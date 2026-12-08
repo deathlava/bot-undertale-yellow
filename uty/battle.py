@@ -26,9 +26,10 @@ class BattleAssist:
         except Exception:
             holding = False
         wants_dialogue = holding or (auto_dialogue and not menu_detected)
+        confirm_key = b.get("dialogue_key", "enter")
         if wants_dialogue and attack_bar_x is None:
             if (now - self._last_dialogue) * 1000.0 >= b["dialogue_interval_ms"]:
-                input_ctl.tap(b["dialogue_key"], 30)
+                input_ctl.tap(confirm_key, 50)
                 self._last_dialogue = now
         if self.enabled and attack_bar_x is not None:
             roi = b.get("attack_roi")
@@ -36,5 +37,5 @@ class BattleAssist:
                 target_x = roi[0] + roi[2] * b["attack_target_x_ratio"]
                 tol = b["attack_tolerance_px"]
                 if abs(attack_bar_x - target_x) <= tol and (now - self._last_attack) * 1000.0 >= b["attack_cooldown_ms"]:
-                    input_ctl.tap("z", 30)
+                    input_ctl.tap(confirm_key, 50)
                     self._last_attack = now

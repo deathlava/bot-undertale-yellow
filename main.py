@@ -149,6 +149,7 @@ def run_bot(cfg, flags, state, state_lock, running):
         last_menu_action = 0.0
         kill_phase = "idle"
         kill_phase_time = 0.0
+        confirm_key = cfg["battle"].get("dialogue_key", "enter")
 
         while running.is_set():
             loop_start = time.monotonic()
@@ -156,15 +157,17 @@ def run_bot(cfg, flags, state, state_lock, running):
             box = vision.find_battle_box(frame, cfg)
             soul = vision.find_soul(frame, box, cfg, prev_soul) if box else None
             bullets = vision.find_bullets(frame, box, cfg, prev_bullets) if box else []
+            max_static_age = int(cfg["capture_fps"] * 0.6)
+            active_bullets = [b for b in bullets if b.get("age", 0) <= max_static_age]
 
             in_battle = box is not None
             direction = "stay"
             danger = 0.0
             now = time.monotonic()
             if in_battle and soul is not None:
-                direction = choose_direction(soul, bullets, box, cfg)
+                direction = choose_direction(soul, active_bullets, box, cfg)
                 sigma = cfg["dodge"]["safety_sigma"]
-                for b in bullets:
+                for b in active_bullets:
                     px = b["pos"][0] + b["vel"][0]
                     py = b["pos"][1] + b["vel"][1]
                     dist2 = (soul[0] - px) ** 2 + (soul[1] - py) ** 2
@@ -191,15 +194,15 @@ def run_bot(cfg, flags, state, state_lock, running):
                 if neutral_auto and box is not None:
                     yellow = vision.count_yellow_in_box(frame, box, cfg)
                     if yellow >= int(cfg["vision"].get("spare_yellow_pixels", 150)):
-                        input_ctl.tap("x", 40)
+                        input_ctl.tap("x", 60)
                         kill_phase = "back_to_menu"
                         kill_phase_time = now_loop
                     else:
-                        input_ctl.tap("z", 40)
+                        input_ctl.tap(confirm_key, 50)
                         kill_phase = "attack"
                         kill_phase_time = now_loop
                 else:
-                    input_ctl.tap("z", 40)
+                    input_ctl.tap(confirm_key, 50)
                     kill_phase = "attack"
                     kill_phase_time = now_loop
             if kill_phase == "attack" and (not in_battle or now_loop - kill_phase_time > 5.0):
@@ -231,7 +234,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                         input_ctl.tap("left", 40)
                         last_menu_action = now_menu
                     elif selected == 0 and (now_menu - last_menu_action) > 0.5:
-                        input_ctl.tap("z", 40)
+                        input_ctl.tap(confirm_key, 50)
                         last_menu_action = now_menu
                         kill_phase = "target"
                         kill_phase_time = now_menu
@@ -247,7 +250,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                         input_ctl.tap("right", 40)
                         last_menu_action = now_menu
                     elif selected == last_index and (now_menu - last_menu_action) > 0.4:
-                        input_ctl.tap("z", 40)
+                        input_ctl.tap(confirm_key, 50)
                         last_menu_action = now_menu
                         kill_phase = "idle"
             elif fight_auto and kill_phase == "attack" and in_battle and box:
@@ -258,7 +261,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                     bar_abs = box_roi[0] + bar_rel
                     target_x = bx + bw / 2.0
                     if abs(bar_abs - target_x) <= max(10, cfg["battle"]["attack_tolerance_px"]):
-                        input_ctl.tap("z", 40)
+                        input_ctl.tap(confirm_key, 50)
                         kill_phase = "idle"
 
             if mercy_auto and menu_detected:
@@ -273,7 +276,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                         input_ctl.tap("right", 40)
                         last_menu_action = now_menu
                     elif selected == last_index and (now_menu - last_menu_action) > 0.5:
-                        input_ctl.tap("z", 40)
+                        input_ctl.tap(confirm_key, 50)
                         last_menu_action = now_menu
 
             if flags["dodge"] and in_battle and soul is not None and direction != "stay":
@@ -285,7 +288,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                 state["in_battle"] = in_battle
                 state["box"] = box if in_battle else None
                 state["soul"] = soul if in_battle else None
-                state["bullets"] = bullets if in_battle else []
+                state["bullets"] = active_bullets if in_battle else []
                 state["direction"] = direction
                 state["danger"] = danger
                 state["flags"] = {
@@ -297,6 +300,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                 state["menu"] = menu_detected
 
             prev_bullets = bullets
+
             elapsed = time.monotonic() - loop_start
             remaining = frame_interval - elapsed
             if remaining > 0:

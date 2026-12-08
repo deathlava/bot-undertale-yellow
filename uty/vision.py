@@ -127,6 +127,11 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0):
                     best = pb
             if best is not None:
                 b["vel"] = (b["pos"][0] - best["pos"][0], b["pos"][1] - best["pos"][1])
+                speed = (b["vel"][0] ** 2 + b["vel"][1] ** 2) ** 0.5
+                if speed < 1.0:
+                    b["age"] = best.get("age", 0) + 1
+                else:
+                    b["age"] = 0
     return bullets
 
 
@@ -137,8 +142,11 @@ def find_menu_selection(frame, cfg):
     hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
     orange = cv2.inRange(
         hsv,
-        np.array([v.get("menu_hue_lo", 10), 140, 140], dtype=np.uint8),
-        np.array([v.get("menu_hue_hi", 25), 255, 255], dtype=np.uint8),
+        np.array(
+            [v.get("menu_hue_lo", 8), v.get("menu_sat_min", 120), v.get("menu_val_min", 120)],
+            dtype=np.uint8,
+        ),
+        np.array([v.get("menu_hue_hi", 28), 255, 255], dtype=np.uint8),
     )
     count, labels, stats, centroids = cv2.connectedComponentsWithStats(orange, 8)
     buttons = []
@@ -196,12 +204,13 @@ def detect_battle_menu(frame, cfg):
     height = frame.shape[0]
     bottom = frame[int(height * 0.6) :, :]
     hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
-    lo = np.array(v.get("menu_hue_lo", 10), dtype=np.uint8), np.array(140, dtype=np.uint8), np.array(140, dtype=np.uint8)
-    hi = np.array(v.get("menu_hue_hi", 25), dtype=np.uint8), np.array(255, dtype=np.uint8), np.array(255, dtype=np.uint8)
-    lo = np.array([v.get("menu_hue_lo", 10), 140, 140], dtype=np.uint8)
-    hi = np.array([v.get("menu_hue_hi", 25), 255, 255], dtype=np.uint8)
+    lo = np.array(
+        [v.get("menu_hue_lo", 8), v.get("menu_sat_min", 120), v.get("menu_val_min", 120)],
+        dtype=np.uint8,
+    )
+    hi = np.array([v.get("menu_hue_hi", 28), 255, 255], dtype=np.uint8)
     mask = cv2.inRange(hsv, lo, hi)
-    return int(cv2.countNonZero(mask)) > int(v.get("menu_min_pixels", 300))
+    return int(cv2.countNonZero(mask)) > int(v.get("menu_min_pixels", 250))
 
 
 def draw_debug(frame, box, soul, bullets):

@@ -169,10 +169,11 @@ class ControlPanel:
             self.status_label.config(text="Recherche du jeu...", fg=COLOR_DIM)
         box = "✔" if snapshot.get("in_battle") and snapshot.get("box") else "✖"
         soul = "✔" if snapshot.get("soul") else "✖"
+        menu = "✔" if snapshot.get("menu") else "✖"
         bullets = len(snapshot.get("bullets", [])) if snapshot.get("in_battle") else 0
         color = COLOR_OK if snapshot.get("in_battle") else COLOR_DIM
         self.detect_label.config(
-            text=f"Détection :  Boîte {box}   Âme {soul}   Projectiles {bullets}", fg=color
+            text=f"Détection :  Boîte {box}  Âme {soul}  Menu {menu}  Proj {bullets}", fg=color
         )
         self.danger_canvas.delete("all")
         danger = float(snapshot.get("danger", 0.0))

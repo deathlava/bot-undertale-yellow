@@ -140,14 +140,29 @@ class Overlay:
             w = max(1, wr - wl)
             h = max(1, wb - wt)
             self.root.geometry(f"{w}x{h}+{wl}+{wt}")
+            self.root.attributes("-topmost", True)
             self.canvas.delete("all")
             if self.enabled:
                 if state.get("in_battle"):
                     self._draw_scene(state)
                 self._draw_hud(state, w)
+                self._draw_status(state)
         except Exception:
             pass
-        self.root.after(50, self._tick)
+        self.root.after(33, self._tick)
+
+    def _draw_status(self, state):
+        y = self.root.winfo_height() - 30
+        box = "Boite OK" if state.get("box") else "Boite --"
+        soul = "Ame OK" if state.get("soul") else "Ame --"
+        menu = "Menu OK" if state.get("menu") else "Menu --"
+        n = len(state.get("bullets", []))
+        color = COLOR_SAFE if state.get("in_battle") else "#8a8f98"
+        self.canvas.create_text(
+            12, y, anchor="w",
+            text=f"{box}   {soul}   {menu}   Projectiles {n}",
+            fill=color, font=("Segoe UI", 9, "bold"),
+        )
 
     def close(self):
         try:
