@@ -43,17 +43,29 @@ def choose_direction(soul, bullets, box, cfg):
     margin = d["margin"]
     x, y, w, h = box
 
-    predicted = []
-    for b in bullets:
-        bx, by = b["pos"]
-        vx, vy = b["vel"]
-        for s in range(1, steps + 1):
-            t = s * step_t
-            predicted.append(((bx + vx * t), (by + vy * t), t))
+    white = [b for b in bullets if b.get("color", "white") in ("white", "green", "purple")]
+    blue = [b for b in bullets if b.get("color") == "blue"]
+    orange = [b for b in bullets if b.get("color") == "orange"]
+
+    def predicted(threats):
+        out = []
+        for b in threats:
+            bx, by = b["pos"]
+            vx, vy = b["vel"]
+            for s in range(1, steps + 1):
+                t = s * step_t
+                out.append(((bx + vx * t), (by + vy * t), t))
+        return out
+
+    pred_white = predicted(white)
+    pred_blue = predicted(blue)
+    pred_orange = predicted(orange)
 
     best_name = "stay"
     best_score = None
     for name, (dx, dy) in DIRECTIONS:
+        moving = (dx, dy) != (0, 0)
+        threats = pred_white + (pred_blue if moving else pred_orange)
         score = 0.0
         ok = True
         for s in range(1, steps + 1):
@@ -63,7 +75,7 @@ def choose_direction(soul, bullets, box, cfg):
             if px < x + margin or px > x + w - margin or py < y + margin or py > y + h - margin:
                 ok = False
                 break
-            for bx, by, bt in predicted:
+            for bx, by, bt in threats:
                 if bt < t - 0.05:
                     continue
                 dist = math.sqrt((px - bx) ** 2 + (py - by) ** 2)

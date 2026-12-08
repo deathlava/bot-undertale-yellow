@@ -1,0 +1,39 @@
+{
+  "profiles": [
+    {
+      "name": "Aucun (auto)",
+      "description": "Réglages génériques pour les combats normaux",
+      "dodge": {}
+    },
+    {
+      "name": "Dalv (Ruines sombres)",
+      "description": "Rayons verticaux lents et télégraphés. Reste entre deux rayons, bouge tôt.",
+      "dodge": { "lookahead_ms": 300, "safety_sigma": 70 }
+    },
+    {
+      "name": "El Bailador (Les Dunes)",
+      "description": "Attaques rythmées, vagues de projectiles rapides venant des côtés.",
+      "dodge": { "lookahead_ms": 280, "safety_sigma": 55 }
+    },
+    {
+      "name": "Starlo (Snowdin)",
+      "description": "Balles rapides en étoile et tirs croisés. L'âme passe en jaune à un moment : il faut tirer (Z) sur les projectiles.",
+      "dodge": { "lookahead_ms": 260, "safety_sigma": 50 }
+    },
+    {
+      "name": "Axis (Steamworks)",
+      "description": "L'âme devient BLEUE (gravité) par moments : Haut = sauter, lâcher = tomber. Le bot saute automatiquement.",
+      "dodge": { "lookahead_ms": 250, "safety_sigma": 55, "gravity": true }
+    },
+    {
+      "name": "Ceroba (Hotland)",
+      "description": "Longues vagues, rubans et attaques rapides en fin de combat.",
+      "dodge": { "lookahead_ms": 300, "safety_sigma": 65 }
+    },
+    {
+      "name": "Flowey (final)",
+      "description": "Patterns denses et changements de mode d'âme. Le plus dur : monte lookahead si besoin.",
+      "dodge": { "lookahead_ms": 300, "safety_sigma": 60, "gravity": true }
+    }
+  ]
+}

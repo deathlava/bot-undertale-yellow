@@ -1,6 +1,9 @@
 import subprocess
 import sys
 import tkinter as tk
+from tkinter import ttk
+
+from .config import load_boss_profiles
 
 COLOR_BG = "#12141a"
 COLOR_CARD = "#1b1f29"
@@ -61,6 +64,34 @@ class ControlPanel:
 
         toggles = tk.Frame(self.root, bg=COLOR_BG)
         toggles.pack(fill="x", padx=14, pady=2)
+
+        boss_row = tk.Frame(self.root, bg=COLOR_BG)
+        boss_row.pack(fill="x", padx=14)
+        tk.Label(boss_row, text="Boss / zone :", bg=COLOR_BG, fg=COLOR_FG, font=("Segoe UI", 9)).pack(side="left")
+        self.profiles = load_boss_profiles()
+        self.profile_names = [p["name"] for p in self.profiles] or ["Aucun (auto)"]
+        self.boss_var = tk.StringVar(value=self.profile_names[0])
+        combo = ttk.Combobox(
+            boss_row, textvariable=self.boss_var, values=self.profile_names,
+            state="readonly", width=26, font=("Segoe UI", 9),
+        )
+        combo.pack(side="left", padx=8)
+        self.boss_desc = tk.Label(
+            self.root, text="", bg=COLOR_BG, fg=COLOR_DIM, font=("Segoe UI", 8),
+            wraplength=320, justify="left",
+        )
+        self.boss_desc.pack(anchor="w", padx=16)
+
+        def on_boss_selected(event=None):
+            name = self.boss_var.get()
+            self.state["boss_profile"] = name
+            for p in self.profiles:
+                if p["name"] == name:
+                    self.boss_desc.config(text=p.get("description", ""))
+                    break
+
+        combo.bind("<<ComboboxSelected>>", on_boss_selected)
+        on_boss_selected()
         self.vars = {
             "dodge": tk.BooleanVar(value=flags["dodge"]),
             "overlay": tk.BooleanVar(value=flags["overlay"]),

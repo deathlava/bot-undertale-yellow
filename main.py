@@ -1,5 +1,7 @@
 import argparse
+import json
 import math
+import os
 import sys
 import threading
 import time
@@ -20,7 +22,7 @@ from uty.capture import (
     list_visible_windows,
     list_windows_detailed,
 )
-from uty.config import load_config, save_config
+from uty.config import load_boss_profiles, load_config, save_config
 from uty.dodge import choose_direction, direction_to_keys
 from uty.input_ctl import KeyController
 from uty.overlay import Overlay
@@ -155,6 +157,10 @@ def run_bot(cfg, flags, state, state_lock, running):
         hp_max_width = 0
         heal_phase = "idle"
         heal_phase_time = 0.0
+        boss_profiles = load_boss_profiles()
+        boss_profile_name = None
+        dodge_base = dict(cfg["dodge"])
+        last_jump = 0.0
         adv_dir_index = 0
         adv_dir_since = time.monotonic()
         adv_stuck_since = None
@@ -166,7 +172,15 @@ def run_bot(cfg, flags, state, state_lock, running):
             frame = cap.grab()
             box = vision.find_battle_box(frame, cfg)
             soul = vision.find_soul(frame, box, cfg, prev_soul) if box else None
-            bullets = vision.find_bullets(frame, box, cfg, prev_bullets) if box else []
+            wanted_profile = state.get("boss_profile")
+            if wanted_profile != boss_profile_name:
+                boss_profile_name = wanted_profile
+                profile = next((p for p in boss_profiles if p["name"] == boss_profile_name), None)
+                dodge_base.update(profile.get("dodge", {}) if profile else {})
+                print(f"Profil de boss applique : {boss_profile_name or 'aucun'}")
+            cfg["dodge"].update(dodge_base)
+
+            bullets = vision.find_bullets(frame, box, cfg, prev_bullets, soul_pos=soul) if box else []
             max_static_age = int(cfg["capture_fps"] * 0.6)
             active_bullets = [b for b in bullets if b.get("age", 0) <= max_static_age]
 
@@ -189,7 +203,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                         measured = moved / dt
                         if 10.0 < measured < 3000.0:
                             soul_speed = 0.9 * soul_speed + 0.1 * measured
-                    cfg["dodge"]["soul_speed_px_s"] = soul_speed
+                    dodge_base["soul_speed_px_s"] = soul_speed
             prev_soul = soul
             prev_soul_time = now
 
@@ -334,7 +348,14 @@ def run_bot(cfg, flags, state, state_lock, running):
                         heal_phase_time = now_menu
 
             if flags["dodge"] and in_battle and soul is not None and direction != "stay":
-                controller.set_desired(direction_to_keys(direction))
+                keys = direction_to_keys(direction)
+                if cfg["dodge"].get("gravity") and "up" in keys:
+                    keys = [k for k in keys if k != "up"]
+                    now_jump = time.monotonic()
+                    if now_jump - last_jump > 0.35:
+                        input_ctl.tap("up", 60)
+                        last_jump = now_jump
+                controller.set_desired(keys)
             elif adventure and not in_battle:
                 if vision.detect_overworld_dialogue(frame, cfg):
                     controller.set_desired([])

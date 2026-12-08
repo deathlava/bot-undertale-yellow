@@ -93,27 +93,62 @@ def _pick_soul_blob(mask, box, cfg, prev_pos):
     return (float(cx), float(cy))
 
 
-def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0):
+def _classify_hue(hue):
+    if 90 <= hue <= 135:
+        return "blue"
+    if 8 <= hue <= 19:
+        return "orange"
+    if 36 <= hue <= 89:
+        return "green"
+    if 136 <= hue <= 169:
+        return "purple"
+    return "white"
+
+
+def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0, soul_pos=None):
     v = cfg["vision"]
     if box is None:
         return []
-    white = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    _, mask = cv2.threshold(white, v["bullet_white_min"], 255, cv2.THRESH_BINARY)
     x, y, w, h = _clip_roi(inner_region(box, 5), frame.shape)
-    roi_mask = np.zeros_like(mask)
-    roi_mask[y : y + h, x : x + w] = mask[y : y + h, x : x + w]
-    count, labels, stats, centroids = cv2.connectedComponentsWithStats(roi_mask, 8)
-    bullets = []
-    for i in range(1, count):
-        area = int(stats[i, cv2.CC_STAT_AREA])
-        if area < v["bullet_min_area"] or area > v["bullet_max_area"]:
-            continue
-        bw = int(stats[i, cv2.CC_STAT_WIDTH])
-        bh = int(stats[i, cv2.CC_STAT_HEIGHT])
-        if bw > w * 0.9 or bh > h * 0.9:
-            continue
-        cx, cy = centroids[i]
-        bullets.append({"pos": (float(cx), float(cy)), "vel": (0.0, 0.0), "area": area})
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    _, white_mask = cv2.threshold(gray, v["bullet_white_min"], 255, cv2.THRESH_BINARY)
+    sat_min = int(v.get("bullet_sat_min", 120))
+    val_min = int(v.get("bullet_val_min", 110))
+    colored = cv2.inRange(hsv, np.array([8, sat_min, val_min], dtype=np.uint8), np.array([19, 255, 255], dtype=np.uint8))
+    colored |= cv2.inRange(hsv, np.array([36, sat_min, val_min], dtype=np.uint8), np.array([169, 255, 255], dtype=np.uint8))
+    colored[:y, :] = 0
+    colored[y + h :, :] = 0
+    colored[:, :x] = 0
+    colored[:, x + w :] = 0
+
+    def blobs_from_mask(mask, default_color):
+        count, labels, stats, centroids = cv2.connectedComponentsWithStats(mask, 8)
+        out = []
+        for i in range(1, count):
+            area = int(stats[i, cv2.CC_STAT_AREA])
+            if area < v["bullet_min_area"] or area > v["bullet_max_area"]:
+                continue
+            bw = int(stats[i, cv2.CC_STAT_WIDTH])
+            bh = int(stats[i, cv2.CC_STAT_HEIGHT])
+            if bw > w * 0.9 or bh > h * 0.9:
+                continue
+            cx, cy = centroids[i]
+            if soul_pos is not None:
+                dx = cx - soul_pos[0]
+                dy = cy - soul_pos[1]
+                if dx * dx + dy * dy < 20 * 20:
+                    continue
+            color = default_color
+            if default_color is None:
+                ys, xs = np.where(labels == i)
+                hues = hsv[ys, xs, 0]
+                color = _classify_hue(int(np.median(hues)))
+            out.append({"pos": (float(cx), float(cy)), "vel": (0.0, 0.0), "area": area, "color": color})
+        return out
+
+    bullets = blobs_from_mask(white_mask, "white")
+    bullets += blobs_from_mask(colored, None)
     if prev_bullets:
         for b in bullets:
             best = None

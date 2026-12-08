@@ -1,5 +1,16 @@
 import json
 import copy
+import os
+
+
+def load_boss_profiles(path=None):
+    if path is None:
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bosses.json")
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f).get("profiles", [])
+    except Exception:
+        return []
 
 DEFAULTS = {
     "window_title": "UNDERTALE YELLOW",
