@@ -45,6 +45,7 @@ DEFAULTS = {
         "toggle_battle": "f10",
         "toggle_dialogue": "f11",
         "toggle_mercy": "f7",
+        "toggle_kill": "f6",
         "hold_dialogue": "ctrl",
         "panic": "f12",
     },
