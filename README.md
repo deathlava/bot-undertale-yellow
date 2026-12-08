@@ -6,6 +6,12 @@ Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en dir
 
 **Moteur d'esquive v2** : le bot ne choisit plus juste une direction, il cherche le **point le plus sûr de la boîte de combat** accessible dans son horizon de prédiction (pondéré par le temps d'impact et la taille de chaque projectile), se rapproche des balles bleues, fuit les orange, et augmente sa marge de sécurité quand les HP sont bas. Les frappes sont **anticipées** : le bot estime la vitesse de la barre d'attaque et frappe en tenant compte du délai des touches, pour tomber au centre.
 
+**Version 3** :
+- **Réflexes d'urgence** : quand le danger devient critique, le bot allonge son horizon de prédiction (+35 %) pour voir les projectiles plus loin.
+- **Auto-soin fiable** : l'objet est sélectionné PUIS confirmé (deux Entrées), plus d'objet choisi sans être utilisé.
+- **HUD complet (F9)** : badges de tous les modes, jauge de danger, barre de HP avec %, point de fuite visé (ligne cyan), projectiles colorés par type (bleu/orange/vert/violet), vignette rouge qui pulse quand les HP sont bas, compteur d'images/seconde.
+- **Panneau amélioré** : sections Combat / Exploration, état live (exploration / menu / combat, HP, danger), bouton **Aide** avec le guide de démarrage, et **réglages mémorisés** : tes options et ta route sont restaurées au prochain lancement (config.json, clé `last`).
+
 ## Modes
 
 | Mode | Touche | Effet |

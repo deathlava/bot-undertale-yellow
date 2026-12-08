@@ -164,6 +164,9 @@ def run_bot(cfg, flags, state, state_lock, running):
         bar_prev_x = None
         bar_prev_t = 0.0
         bar_vel = 0.0
+        frames = 0
+        fps_t0 = time.monotonic()
+        loop_fps = 0.0
         adv_dir_index = 0
         adv_dir_since = time.monotonic()
         adv_stuck_since = None
@@ -201,14 +204,18 @@ def run_bot(cfg, flags, state, state_lock, running):
 
             if in_battle and soul is not None:
                 hp_scale = 1.45 if hp_low else 1.0
-                dodge_target = choose_target(soul, active_bullets, box, cfg, hp_scale=hp_scale)
-                direction = keys_to_direction(target_to_keys(dodge_target, soul, cfg))
                 sigma = cfg["dodge"]["safety_sigma"]
                 for b in active_bullets:
                     px = b["pos"][0] + b["vel"][0]
                     py = b["pos"][1] + b["vel"][1]
                     dist2 = (soul[0] - px) ** 2 + (soul[1] - py) ** 2
                     danger = max(danger, math.exp(-dist2 / (2 * sigma * sigma)))
+                base_lookahead = float(dodge_base.get("lookahead_ms", cfg["dodge"]["lookahead_ms"]))
+                if danger > 0.7:
+                    cfg["dodge"]["lookahead_ms"] = int(base_lookahead * 1.35)
+                dodge_target = choose_target(soul, active_bullets, box, cfg, hp_scale=hp_scale)
+                cfg["dodge"]["lookahead_ms"] = int(base_lookahead)
+                direction = keys_to_direction(target_to_keys(dodge_target, soul, cfg))
                 if direction != "stay" and prev_soul is not None:
                     dt = now - prev_soul_time
                     moved = math.hypot(soul[0] - prev_soul[0], soul[1] - prev_soul[1])
@@ -288,7 +295,7 @@ def run_bot(cfg, flags, state, state_lock, running):
             heal_auto = bool(state.get("heal_enabled", False))
             adventure = bool(state.get("adventure_enabled", False))
             suppress_dialogue = fight_auto and kill_phase in ("target", "attack", "back_to_menu")
-            suppress_dialogue = suppress_dialogue or (heal_auto and heal_phase == "item_pick")
+            suppress_dialogue = suppress_dialogue or (heal_auto and heal_phase in ("item_pick", "item_confirm"))
             battle_text = False
             if in_battle and box and (dialogue_auto or adventure) and not suppress_dialogue:
                 battle_text = vision.detect_battle_text(frame, box, cfg)
@@ -358,7 +365,11 @@ def run_bot(cfg, flags, state, state_lock, running):
                         input_ctl.tap(confirm_key, 50)
                         last_menu_action = now_menu
 
-            if heal_phase == "item_pick" and now_loop - heal_phase_time > 0.5:
+            if heal_phase == "item_pick" and now_loop - heal_phase_time > 0.4:
+                input_ctl.tap(confirm_key, 50)
+                heal_phase = "item_confirm"
+                heal_phase_time = now_loop
+            if heal_phase == "item_confirm" and now_loop - heal_phase_time > 0.6:
                 input_ctl.tap(confirm_key, 50)
                 heal_phase = "cooldown"
                 heal_phase_time = now_loop
@@ -433,6 +444,11 @@ def run_bot(cfg, flags, state, state_lock, running):
                     "battle": battle.enabled,
                     "overlay": flags["overlay"],
                     "dialogue": dialogue_auto,
+                    "mercy": mercy_auto,
+                    "kill": kill_auto,
+                    "neutral": neutral_auto,
+                    "heal": heal_auto,
+                    "adventure": adventure,
                 }
                 state["menu"] = menu_detected
                 state["hp_ratio"] = hp_ratio
@@ -442,8 +458,16 @@ def run_bot(cfg, flags, state, state_lock, running):
                     if attack_bar_x is not None and attack_target_x is not None
                     else None
                 )
+                state["dodge_target"] = dodge_target if in_battle else None
+                state["fps"] = loop_fps
 
             prev_bullets = bullets
+
+            frames += 1
+            if now - fps_t0 >= 1.0:
+                loop_fps = frames / (now - fps_t0)
+                frames = 0
+                fps_t0 = now
 
             elapsed = time.monotonic() - loop_start
             remaining = frame_interval - elapsed
@@ -496,6 +520,19 @@ def main():
         "route": "Pacifiste",
         "error": None,
     }
+    last = cfg.get("last") if isinstance(cfg.get("last"), dict) else {}
+    flags["dodge"] = bool(last.get("dodge", False))
+    flags["overlay"] = bool(last.get("overlay", True))
+    state["battle_enabled"] = bool(last.get("battle", False))
+    state["dialogue_enabled"] = bool(last.get("dialogue", False))
+    state["mercy_enabled"] = bool(last.get("mercy", False))
+    state["kill_enabled"] = bool(last.get("kill", False))
+    state["neutral_enabled"] = bool(last.get("neutral", False))
+    state["heal_enabled"] = bool(last.get("heal", False))
+    state["adventure_enabled"] = bool(last.get("adventure", False))
+    state["route"] = last.get("route", "Pacifiste")
+    if last.get("boss"):
+        state["boss_profile"] = last["boss"]
     state_lock = threading.Lock()
     running = threading.Event()
     running.set()
@@ -570,7 +607,10 @@ def main():
 
     overlay.get_window_rect = overlay_rect
 
-    panel = ControlPanel(cfg, flags, state, state_lock, overlay, running, on_panic, on_fullauto=set_fullauto)
+    panel = ControlPanel(
+        cfg, flags, state, state_lock, overlay, running, on_panic,
+        on_fullauto=set_fullauto, config_path=args.config,
+    )
 
     def rect_pump():
         try:
