@@ -21,6 +21,11 @@
       "dodge": { "lookahead_ms": 280, "safety_sigma": 60 }
     },
     {
+      "name": "Les Shufflers (Snowdin, 3 tasses)",
+      "description": "Mini-jeu des 3 tasses (boule cachée, 3 fois de suite) : non automatisé pour l'instant — suis la boule des yeux. Leur combat normal est standard. Le dialogue auto peut confirmer une tasse au hasard (1 chance sur 3 par essai).",
+      "dodge": {}
+    },
+    {
       "name": "El Bailador (Dunes)",
       "description": "LE boss Guitar Hero : flèches/notes de rythme. Phase de danse à imiter = non automatisée, active l'option Auto-Rhythm du jeu (écran de mort) pour celle-là.",
       "dodge": { "lookahead_ms": 280, "safety_sigma": 55 }
