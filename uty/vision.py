@@ -204,6 +204,10 @@ def find_menu_selection(frame, cfg):
     best_area = 0
     for i in range(1, count2):
         area = int(stats2[i, cv2.CC_STAT_AREA])
+        bw = int(stats2[i, cv2.CC_STAT_WIDTH])
+        bh = int(stats2[i, cv2.CC_STAT_HEIGHT])
+        if bw > 3 * max(1, bh) or bw > 60:
+            continue
         if v["soul_min_area"] <= area <= v["soul_max_area"] and area > best_area:
             best_area = area
             soul_x = float(cent2[i][0])

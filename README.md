@@ -4,6 +4,8 @@ Bot local pour t'aider à survivre dans **Undertale Yellow** (jeu fan-made, solo
 
 Au lancement, une **fenêtre de contrôle** s'ouvre avec boutons et état en direct : plus besoin du terminal. Le déplacement de l'âme est **fluide** (le bot maintient les touches comme un humain) et il estime lui-même la vitesse de l'âme pour mieux prédire les trajectoires.
 
+**Moteur d'esquive v2** : le bot ne choisit plus juste une direction, il cherche le **point le plus sûr de la boîte de combat** accessible dans son horizon de prédiction (pondéré par le temps d'impact et la taille de chaque projectile), se rapproche des balles bleues, fuit les orange, et augmente sa marge de sécurité quand les HP sont bas. Les frappes sont **anticipées** : le bot estime la vitesse de la barre d'attaque et frappe en tenant compte du délai des touches, pour tomber au centre.
+
 ## Modes
 
 | Mode | Touche | Effet |

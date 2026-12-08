@@ -42,12 +42,13 @@ DEFAULTS = {
         ],
     },
     "dodge": {
-        "lookahead_ms": 250,
+        "lookahead_ms": 280,
         "step_ms": 45,
         "cooldown_ms": 15,
         "margin": 8,
         "safety_sigma": 60,
         "soul_speed_px_s": 180,
+        "key_deadzone_px": 6,
     },
     "battle": {
         "attack_roi": None,
@@ -57,6 +58,7 @@ DEFAULTS = {
         "dialogue_key": "enter",
         "dialogue_interval_ms": 120,
         "low_hp_ratio": 0.35,
+        "strike_latency_ms": 80,
     },
     "keys": {
         "toggle_dodge": "f8",

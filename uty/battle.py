@@ -1,9 +1,19 @@
 import threading
 import time
 
-import keyboard
+try:
+    import keyboard
+except Exception:
+    keyboard = None
 
 from . import input_ctl
+
+
+def strike_predicted(bar_x, vel, target_x, tol, latency_s=0.08):
+    pred = bar_x + vel * latency_s
+    if abs(pred - target_x) <= tol:
+        return True
+    return (bar_x - target_x) * (pred - target_x) <= 0
 
 
 class BattleAssist:

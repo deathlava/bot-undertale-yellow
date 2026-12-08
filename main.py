@@ -11,7 +11,7 @@ import numpy as np
 import keyboard
 
 from uty import input_ctl, vision
-from uty.battle import BattleAssist
+from uty.battle import BattleAssist, strike_predicted
 from uty.capture import (
     BROWSER_EXES,
     WindowCapture,
@@ -23,7 +23,7 @@ from uty.capture import (
     list_windows_detailed,
 )
 from uty.config import load_boss_profiles, load_config, save_config
-from uty.dodge import choose_direction, direction_to_keys
+from uty.dodge import choose_target, direction_to_keys, keys_to_direction, target_to_keys
 from uty.input_ctl import KeyController
 from uty.overlay import Overlay
 from uty.panel import ControlPanel
@@ -161,6 +161,9 @@ def run_bot(cfg, flags, state, state_lock, running):
         boss_profile_name = None
         dodge_base = dict(cfg["dodge"])
         last_jump = 0.0
+        bar_prev_x = None
+        bar_prev_t = 0.0
+        bar_vel = 0.0
         adv_dir_index = 0
         adv_dir_since = time.monotonic()
         adv_stuck_since = None
@@ -186,10 +189,20 @@ def run_bot(cfg, flags, state, state_lock, running):
 
             in_battle = box is not None
             direction = "stay"
+            dodge_target = None
             danger = 0.0
             now = time.monotonic()
+
+            hp_width = vision.estimate_hp_width(frame, cfg)
+            if hp_width is not None and hp_width > hp_max_width:
+                hp_max_width = hp_width
+            hp_ratio = (hp_width / hp_max_width) if (hp_width is not None and hp_max_width > 0) else None
+            hp_low = bool(hp_ratio is not None and hp_ratio < float(cfg["battle"].get("low_hp_ratio", 0.35)))
+
             if in_battle and soul is not None:
-                direction = choose_direction(soul, active_bullets, box, cfg)
+                hp_scale = 1.45 if hp_low else 1.0
+                dodge_target = choose_target(soul, active_bullets, box, cfg, hp_scale=hp_scale)
+                direction = keys_to_direction(target_to_keys(dodge_target, soul, cfg))
                 sigma = cfg["dodge"]["safety_sigma"]
                 for b in active_bullets:
                     px = b["pos"][0] + b["vel"][0]
@@ -206,12 +219,6 @@ def run_bot(cfg, flags, state, state_lock, running):
                     dodge_base["soul_speed_px_s"] = soul_speed
             prev_soul = soul
             prev_soul_time = now
-
-            hp_width = vision.estimate_hp_width(frame, cfg)
-            if hp_width is not None and hp_width > hp_max_width:
-                hp_max_width = hp_width
-            hp_ratio = (hp_width / hp_max_width) if (hp_width is not None and hp_max_width > 0) else None
-            hp_low = bool(hp_ratio is not None and hp_ratio < float(cfg["battle"].get("low_hp_ratio", 0.35)))
 
             battle.enabled = bool(state.get("battle_enabled", False))
             dialogue_auto = bool(state.get("dialogue_enabled", False))
@@ -242,6 +249,9 @@ def run_bot(cfg, flags, state, state_lock, running):
             menu_detected = vision.detect_battle_menu(frame, cfg) if (dialogue_auto or mercy_auto or fight_auto) else False
             if fight_auto and menu_detected and kill_phase in ("idle", "attack"):
                 kill_phase = "menu"
+                kill_phase_time = now_loop
+            if kill_phase == "menu" and now_loop - kill_phase_time > 8.0:
+                kill_phase = "idle"
             attack_bar_x = None
             attack_target_x = None
             attack_roi = cfg["battle"].get("attack_roi")
@@ -250,13 +260,31 @@ def run_bot(cfg, flags, state, state_lock, running):
                 if attack_bar_x is not None:
                     attack_bar_x += attack_roi[0]
                     attack_target_x = attack_roi[0] + attack_roi[2] * cfg["battle"]["attack_target_x_ratio"]
-            elif battle.enabled and in_battle and box:
+            elif in_battle and box:
                 bx, by, bw, bh = box
                 box_roi = (bx + 8, by + 8, max(10, bw - 16), max(10, bh - 16))
                 bar_rel = vision.find_attack_bar(frame, box_roi)
                 if bar_rel is not None:
                     attack_bar_x = box_roi[0] + bar_rel
                     attack_target_x = bx + bw / 2.0
+            strike_latency = float(cfg["battle"].get("strike_latency_ms", 80)) / 1000.0
+            if attack_bar_x is not None:
+                if bar_prev_x is not None:
+                    bdt = now_loop - bar_prev_t
+                    if 0.0 < bdt < 0.25:
+                        measured_vel = (attack_bar_x - bar_prev_x) / bdt
+                        if abs(measured_vel) < 5000.0:
+                            bar_vel = 0.7 * bar_vel + 0.3 * measured_vel
+                bar_prev_x = attack_bar_x
+                bar_prev_t = now_loop
+            else:
+                bar_prev_x = None
+                bar_vel = 0.0
+            attack_bar_pred = (
+                attack_bar_x + bar_vel * strike_latency
+                if attack_bar_x is not None and attack_target_x is not None
+                else None
+            )
             heal_auto = bool(state.get("heal_enabled", False))
             adventure = bool(state.get("adventure_enabled", False))
             suppress_dialogue = fight_auto and kill_phase in ("target", "attack", "back_to_menu")
@@ -270,7 +298,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                     if soul_choosing or soul is not None:
                         battle_text = False
             battle.tick(
-                attack_bar_x,
+                attack_bar_pred if attack_bar_pred is not None else attack_bar_x,
                 target_x=attack_target_x,
                 auto_dialogue=(dialogue_auto or adventure) and not suppress_dialogue,
                 menu_detected=menu_detected,
@@ -307,16 +335,13 @@ def run_bot(cfg, flags, state, state_lock, running):
                         input_ctl.tap(confirm_key, 50)
                         last_menu_action = now_menu
                         kill_phase = "idle"
-            elif fight_auto and kill_phase == "attack" and in_battle and box:
+            elif fight_auto and kill_phase == "attack" and in_battle and box and attack_bar_x is not None:
                 bx, by, bw, bh = box
-                box_roi = (bx + 8, by + 8, max(10, bw - 16), max(10, bh - 16))
-                bar_rel = vision.find_attack_bar(frame, box_roi)
-                if bar_rel is not None:
-                    bar_abs = box_roi[0] + bar_rel
-                    target_x = bx + bw / 2.0
-                    if abs(bar_abs - target_x) <= max(10, cfg["battle"]["attack_tolerance_px"]):
-                        input_ctl.tap(confirm_key, 50)
-                        kill_phase = "idle"
+                target_x = bx + bw / 2.0
+                tol = max(10, cfg["battle"]["attack_tolerance_px"])
+                if strike_predicted(attack_bar_x, bar_vel, target_x, tol, strike_latency):
+                    input_ctl.tap(confirm_key, 50)
+                    kill_phase = "idle"
 
             if mercy_auto and menu_detected:
                 selection = vision.find_menu_selection(frame, cfg)
@@ -356,8 +381,8 @@ def run_bot(cfg, flags, state, state_lock, running):
                         heal_phase = "item_pick"
                         heal_phase_time = now_menu
 
-            if flags["dodge"] and in_battle and soul is not None and direction != "stay":
-                keys = direction_to_keys(direction)
+            if flags["dodge"] and in_battle and soul is not None and dodge_target is not None:
+                keys = target_to_keys(dodge_target, soul, cfg)
                 if cfg["dodge"].get("gravity") and "up" in keys:
                     keys = [k for k in keys if k != "up"]
                     now_jump = time.monotonic()

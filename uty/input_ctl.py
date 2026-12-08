@@ -1,12 +1,17 @@
 import time
 
-import pydirectinput
+try:
+    import pydirectinput
 
-pydirectinput.PAUSE = 0
-pydirectinput.FAILSAFE = False
+    pydirectinput.PAUSE = 0
+    pydirectinput.FAILSAFE = False
+except Exception:
+    pydirectinput = None
 
 
 def tap(key, duration_ms):
+    if pydirectinput is None:
+        return
     key = key.lower()
     pydirectinput.keyDown(key)
     time.sleep(duration_ms / 1000.0)
@@ -18,6 +23,9 @@ class KeyController:
         self._held = set()
 
     def set_desired(self, keys):
+        if pydirectinput is None:
+            self._held = set()
+            return
         keys = {k.lower() for k in keys}
         for key in self._held - keys:
             try:
