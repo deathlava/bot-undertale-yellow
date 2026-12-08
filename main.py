@@ -91,14 +91,16 @@ def debug_mode(cfg):
     )
     prev_bullets = []
     prev_soul = None
+    prev_frame = None
     saved = 0
     while True:
         frame = cap.grab()
         box = vision.find_battle_box(frame, cfg)
         soul = vision.find_soul(frame, box, cfg, prev_soul) if box else None
-        bullets = vision.find_bullets(frame, box, cfg, prev_bullets) if box else []
+        bullets = vision.find_bullets(frame, box, cfg, prev_bullets, prev_frame=prev_frame) if box else []
         prev_bullets = bullets
         prev_soul = soul
+        prev_frame = frame
         vis = vision.draw_debug(frame, box, soul, bullets)
         status = f"frame={frame.shape[1]}x{frame.shape[0]} boite={'OUI' if box else 'NON'} ame={'OUI' if soul else 'NON'} projectiles={len(bullets)}"
         cv2.rectangle(vis, (0, 0), (vis.shape[1], 26), (30, 30, 30), -1)
@@ -172,6 +174,7 @@ def run_bot(cfg, flags, state, state_lock, running):
         adv_stuck_since = None
         adv_prev_small = None
         adv_cycle = ["up", "right", "down", "left"]
+        prev_frame = None
 
         while running.is_set():
             loop_start = time.monotonic()
@@ -186,7 +189,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                 print(f"Profil de boss applique : {boss_profile_name or 'aucun'}")
             cfg["dodge"].update(dodge_base)
 
-            bullets = vision.find_bullets(frame, box, cfg, prev_bullets, soul_pos=soul) if box else []
+            bullets = vision.find_bullets(frame, box, cfg, prev_bullets, soul_pos=soul, prev_frame=prev_frame) if box else []
             max_static_age = int(cfg["capture_fps"] * 0.6)
             active_bullets = [b for b in bullets if b.get("age", 0) <= max_static_age]
 
@@ -253,7 +256,11 @@ def run_bot(cfg, flags, state, state_lock, running):
                 kill_phase = "idle"
             if kill_phase == "back_to_menu" and now_loop - kill_phase_time > 3.0:
                 kill_phase = "idle"
-            menu_detected = vision.detect_battle_menu(frame, cfg) if (dialogue_auto or mercy_auto or fight_auto) else False
+            menu_detected = (
+                vision.detect_battle_menu(frame, cfg)
+                if (in_battle and (dialogue_auto or mercy_auto or fight_auto))
+                else False
+            )
             if fight_auto and menu_detected and kill_phase in ("idle", "attack"):
                 kill_phase = "menu"
                 kill_phase_time = now_loop
@@ -462,6 +469,7 @@ def run_bot(cfg, flags, state, state_lock, running):
                 state["fps"] = loop_fps
 
             prev_bullets = bullets
+            prev_frame = frame
 
             frames += 1
             if now - fps_t0 >= 1.0:

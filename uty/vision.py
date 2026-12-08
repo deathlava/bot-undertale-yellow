@@ -59,8 +59,11 @@ def find_soul(frame, box, cfg, prev_pos=None):
     if soul is None and v.get("soul_fallback", True):
         sat = hsv[:, :, 1]
         val = hsv[:, :, 2]
-        mask = ((sat > 120) & (val > 90)).astype(np.uint8) * 255
-        soul = _pick_soul_blob(mask, box, cfg, prev_pos)
+        for s_min, v_min in ((120, 90), (95, 70)):
+            mask = ((sat > s_min) & (val > v_min)).astype(np.uint8) * 255
+            soul = _pick_soul_blob(mask, box, cfg, prev_pos)
+            if soul is not None:
+                break
     return soul
 
 
@@ -105,7 +108,7 @@ def _classify_hue(hue):
     return "white"
 
 
-def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0, soul_pos=None):
+def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0, soul_pos=None, prev_frame=None):
     v = cfg["vision"]
     if box is None:
         return []
@@ -113,6 +116,16 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0, soul_pos
     hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     _, white_mask = cv2.threshold(gray, v["bullet_white_min"], 255, cv2.THRESH_BINARY)
+    motion = None
+    if prev_frame is not None and prev_frame.shape == frame.shape:
+        prev_gray = cv2.cvtColor(prev_frame, cv2.COLOR_BGR2GRAY)
+        diff = cv2.absdiff(gray, prev_gray)
+        _, motion = cv2.threshold(diff, int(v.get("motion_min", 22)), 255, cv2.THRESH_BINARY)
+        motion = cv2.dilate(motion, np.ones((3, 3), np.uint8))
+        motion[:y, :] = 0
+        motion[y + h :, :] = 0
+        motion[:, :x] = 0
+        motion[:, x + w :] = 0
     sat_min = int(v.get("bullet_sat_min", 120))
     val_min = int(v.get("bullet_val_min", 110))
     colored = cv2.inRange(hsv, np.array([8, sat_min, val_min], dtype=np.uint8), np.array([19, 255, 255], dtype=np.uint8))
@@ -144,11 +157,27 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0, soul_pos
                 ys, xs = np.where(labels == i)
                 hues = hsv[ys, xs, 0]
                 color = _classify_hue(int(np.median(hues)))
-            out.append({"pos": (float(cx), float(cy)), "vel": (0.0, 0.0), "area": area, "color": color})
+            motion_ratio = 0.0
+            if motion is not None:
+                blob = labels == i
+                moved = int(np.count_nonzero(blob & (motion > 0)))
+                motion_ratio = moved / float(area)
+            out.append(
+                {"pos": (float(cx), float(cy)), "vel": (0.0, 0.0), "area": area, "color": color, "motion": motion_ratio}
+            )
         return out
 
     bullets = blobs_from_mask(white_mask, "white")
-    bullets += blobs_from_mask(colored, None)
+    seen = {(round(b["pos"][0]), round(b["pos"][1])) for b in bullets}
+    bullets += [b for b in blobs_from_mask(colored, None) if (round(b["pos"][0]), round(b["pos"][1])) not in seen]
+    seen = {(round(b["pos"][0]), round(b["pos"][1])) for b in bullets}
+    if motion is not None:
+        motion_only = cv2.bitwise_and(motion, cv2.bitwise_not(cv2.bitwise_or(white_mask, colored)))
+        motion_only[:y, :] = 0
+        motion_only[y + h :, :] = 0
+        motion_only[:, :x] = 0
+        motion_only[:, x + w :] = 0
+        bullets += [b for b in blobs_from_mask(motion_only, "white") if (round(b["pos"][0]), round(b["pos"][1])) not in seen]
     if prev_bullets:
         for b in bullets:
             best = None
@@ -164,7 +193,7 @@ def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0, soul_pos
                 b["vel"] = (b["pos"][0] - best["pos"][0], b["pos"][1] - best["pos"][1])
                 speed = (b["vel"][0] ** 2 + b["vel"][1] ** 2) ** 0.5
                 if speed < 1.0:
-                    b["age"] = best.get("age", 0) + 1
+                    b["age"] = best.get("age", 0) + (2 if b.get("motion", 0.0) < 0.05 else 1)
                 else:
                     b["age"] = 0
     return bullets
@@ -225,32 +254,38 @@ def find_menu_selection(frame, cfg):
     return (centers, selected)
 
 
+def _text_ratio(roi, val_min, sat_max):
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    mask = cv2.inRange(
+        hsv,
+        np.array([0, 0, val_min], dtype=np.uint8),
+        np.array([180, sat_max, 255], dtype=np.uint8),
+    )
+    return cv2.countNonZero(mask) / float(roi.shape[0] * roi.shape[1])
+
+
 def detect_battle_text(frame, box, cfg):
     v = cfg["vision"]
     x, y, w, h = _clip_roi(inner_region(box, 6), frame.shape)
     roi = frame[y : y + h, x : x + w]
-    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-    mask = cv2.inRange(
-        hsv,
-        np.array([0, 0, v.get("dialogue_val_min", 225)], dtype=np.uint8),
-        np.array([180, v.get("dialogue_sat_max", 45), 255], dtype=np.uint8),
-    )
-    ratio = cv2.countNonZero(mask) / float(mask.shape[0] * mask.shape[1])
-    return ratio > float(v.get("battle_text_min_ratio", 0.02))
+    sat_max = int(v.get("dialogue_sat_max", 45))
+    threshold = float(v.get("battle_text_min_ratio", 0.02))
+    for val_min in (int(v.get("dialogue_val_min", 225)), 200, 180):
+        if _text_ratio(roi, val_min, sat_max) > threshold:
+            return True
+    return False
 
 
 def detect_overworld_dialogue(frame, cfg):
     v = cfg["vision"]
     height = frame.shape[0]
     bottom = frame[int(height * 0.55) :, :]
-    hsv = cv2.cvtColor(bottom, cv2.COLOR_BGR2HSV)
-    mask = cv2.inRange(
-        hsv,
-        np.array([0, 0, v.get("dialogue_val_min", 225)], dtype=np.uint8),
-        np.array([180, v.get("dialogue_sat_max", 45), 255], dtype=np.uint8),
-    )
-    ratio = cv2.countNonZero(mask) / float(mask.shape[0] * mask.shape[1])
-    return ratio > float(v.get("dialogue_min_ratio", 0.22))
+    sat_max = int(v.get("dialogue_sat_max", 45))
+    threshold = float(v.get("dialogue_min_ratio", 0.22))
+    for val_min in (int(v.get("dialogue_val_min", 225)), 200, 180):
+        if _text_ratio(bottom, val_min, sat_max) > threshold:
+            return True
+    return False
 
 
 def estimate_hp_width(frame, cfg):

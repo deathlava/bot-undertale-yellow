@@ -20,6 +20,7 @@ DEFAULTS = {
         "min_box_area_ratio": 0.005,
         "max_box_area_ratio": 0.6,
         "bullet_white_min": 180,
+        "motion_min": 22,
         "menu_hue_lo": 8,
         "menu_sat_min": 120,
         "menu_val_min": 120,

@@ -319,9 +319,11 @@ class ControlPanel:
         menu = "\u2714" if snapshot.get("menu") else "\u2716"
         bullets = len(snapshot.get("bullets", [])) if snapshot.get("in_battle") else 0
         color = COLOR_OK if snapshot.get("in_battle") else COLOR_DIM
-        self.detect_label.config(
-            text=f"{mode}   Bo\u00eete {box}  \u00c2me {soul}  Proj {bullets}", fg=color
-        )
+        text = f"{mode}   Bo\u00eete {box}  \u00c2me {soul}  Proj {bullets}"
+        if snapshot.get("in_battle") and snapshot.get("box") and not snapshot.get("soul"):
+            color = COLOR_WARN
+            text += "   \u26a0 \u00e2me invisible (essaie Debug)"
+        self.detect_label.config(text=text, fg=color)
         self.danger_canvas.delete("all")
         danger = float(snapshot.get("danger", 0.0))
         if snapshot.get("in_battle"):
