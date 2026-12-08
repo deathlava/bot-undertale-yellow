@@ -1,0 +1,66 @@
+import json
+import copy
+
+DEFAULTS = {
+    "window_title": "UNDERTALE YELLOW",
+    "capture_fps": 60,
+    "vision": {
+        "box_white_min": 200,
+        "min_box_area_ratio": 0.005,
+        "max_box_area_ratio": 0.6,
+        "bullet_white_min": 220,
+        "bullet_min_area": 3,
+        "bullet_max_area": 2500,
+        "soul_min_area": 20,
+        "soul_max_area": 600,
+        "soul_hsv_ranges": [
+            {"name": "rouge", "lo": [0, 110, 110], "hi": [10, 255, 255]},
+            {"name": "rouge2", "lo": [170, 110, 110], "hi": [180, 255, 255]},
+            {"name": "jaune", "lo": [20, 110, 140], "hi": [35, 255, 255]},
+        ],
+    },
+    "dodge": {
+        "lookahead_ms": 220,
+        "step_ms": 45,
+        "cooldown_ms": 15,
+        "margin": 8,
+        "safety_sigma": 60,
+        "soul_speed_px_s": 180,
+    },
+    "battle": {
+        "attack_roi": None,
+        "attack_target_x_ratio": 0.5,
+        "attack_tolerance_px": 14,
+        "attack_cooldown_ms": 600,
+        "dialogue_key": "z",
+        "dialogue_interval_ms": 90,
+    },
+    "keys": {
+        "toggle_dodge": "f8",
+        "toggle_overlay": "f9",
+        "toggle_battle": "f10",
+        "hold_dialogue": "ctrl",
+        "panic": "f12",
+    },
+}
+
+
+def _merge(base, override):
+    out = copy.deepcopy(base)
+    for key, value in override.items():
+        if key in out and isinstance(out[key], dict) and isinstance(value, dict):
+            out[key] = _merge(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def load_config(path):
+    with open(path, "r", encoding="utf-8") as f:
+        user = json.load(f)
+    return _merge(DEFAULTS, user)
+
+
+def save_config(path, config):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2, ensure_ascii=False)

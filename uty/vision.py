@@ -1,0 +1,129 @@
+import cv2
+import numpy as np
+
+
+def find_battle_box(frame, cfg):
+    v = cfg["vision"]
+    height, width = frame.shape[:2]
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(gray, v["box_white_min"], 255, cv2.THRESH_BINARY)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    best = None
+    best_area = 0.0
+    for contour in contours:
+        area = cv2.contourArea(contour)
+        if area < v["min_box_area_ratio"] * width * height:
+            continue
+        if area > v["max_box_area_ratio"] * width * height:
+            continue
+        x, y, w, h = cv2.boundingRect(contour)
+        if w < h or w < width * 0.08:
+            continue
+        fill = area / float(w * h)
+        if fill < 0.5:
+            continue
+        if area > best_area:
+            best_area = area
+            best = (int(x), int(y), int(w), int(h))
+    return best
+
+
+def inner_region(box, inset):
+    x, y, w, h = box
+    return (x + inset, y + inset, w - 2 * inset, h - 2 * inset)
+
+
+def _clip_roi(roi, frame_shape):
+    x, y, w, h = roi
+    fh, fw = frame_shape[:2]
+    x = max(0, min(x, fw - 1))
+    y = max(0, min(y, fh - 1))
+    w = max(1, min(w, fw - x))
+    h = max(1, min(h, fh - y))
+    return x, y, w, h
+
+
+def find_soul(frame, box, cfg, prev_pos=None):
+    v = cfg["vision"]
+    if box is None:
+        return None
+    height, width = frame.shape[:2]
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    mask = np.zeros((height, width), dtype=np.uint8)
+    for entry in v["soul_hsv_ranges"]:
+        lo = np.array(entry["lo"], dtype=np.uint8)
+        hi = np.array(entry["hi"], dtype=np.uint8)
+        mask |= cv2.inRange(hsv, lo, hi)
+    x, y, w, h = _clip_roi(inner_region(box, 3), frame.shape)
+    roi_mask = np.zeros_like(mask)
+    roi_mask[y : y + h, x : x + w] = mask[y : y + h, x : x + w]
+    count, labels, stats, centroids = cv2.connectedComponentsWithStats(roi_mask, 8)
+    candidates = []
+    for i in range(1, count):
+        area = int(stats[i, cv2.CC_STAT_AREA])
+        if area < v["soul_min_area"] or area > v["soul_max_area"]:
+            continue
+        cx, cy = centroids[i]
+        candidates.append((cx, cy, area))
+    if not candidates:
+        return None
+    if prev_pos is not None:
+        px, py = prev_pos
+
+        def score(c):
+            return (c[0] - px) ** 2 + (c[1] - py) ** 2
+
+        candidates.sort(key=score)
+        cx, cy, _ = candidates[0]
+        return (float(cx), float(cy))
+    cx, cy, _ = max(candidates, key=lambda c: c[2])
+    return (float(cx), float(cy))
+
+
+def find_bullets(frame, box, cfg, prev_bullets=None, match_radius=45.0):
+    v = cfg["vision"]
+    if box is None:
+        return []
+    white = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(white, v["bullet_white_min"], 255, cv2.THRESH_BINARY)
+    x, y, w, h = _clip_roi(inner_region(box, 5), frame.shape)
+    roi_mask = np.zeros_like(mask)
+    roi_mask[y : y + h, x : x + w] = mask[y : y + h, x : x + w]
+    count, labels, stats, centroids = cv2.connectedComponentsWithStats(roi_mask, 8)
+    bullets = []
+    for i in range(1, count):
+        area = int(stats[i, cv2.CC_STAT_AREA])
+        if area < v["bullet_min_area"] or area > v["bullet_max_area"]:
+            continue
+        bw = int(stats[i, cv2.CC_STAT_WIDTH])
+        bh = int(stats[i, cv2.CC_STAT_HEIGHT])
+        if bw > w * 0.9 or bh > h * 0.9:
+            continue
+        cx, cy = centroids[i]
+        bullets.append({"pos": (float(cx), float(cy)), "vel": (0.0, 0.0), "area": area})
+    if prev_bullets:
+        for b in bullets:
+            best = None
+            best_dist = match_radius
+            for pb in prev_bullets:
+                dx = b["pos"][0] - pb["pos"][0]
+                dy = b["pos"][1] - pb["pos"][1]
+                dist = (dx * dx + dy * dy) ** 0.5
+                if dist < best_dist:
+                    best_dist = dist
+                    best = pb
+            if best is not None:
+                b["vel"] = (b["pos"][0] - best["pos"][0], b["pos"][1] - best["pos"][1])
+    return bullets
+
+
+def find_attack_bar(frame, roi):
+    x, y, w, h = roi
+    strip = frame[y : y + h, x : x + w]
+    gray = cv2.cvtColor(strip, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(gray, 220, 255, cv2.THRESH_BINARY)
+    column_counts = mask.sum(axis=0) / 255.0
+    if column_counts.max() < h * 0.4:
+        return None
+    return int(np.argmax(column_counts))

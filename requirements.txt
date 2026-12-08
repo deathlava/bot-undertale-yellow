@@ -1,0 +1,6 @@
+mss
+numpy
+opencv-python
+pywin32
+pydirectinput
+keyboard
